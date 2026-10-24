@@ -17,3 +17,5 @@ Applying requires `--apply`, the exact reviewed `--expected-plan` hash and an ac
 ## Verification
 
 Database verification preserved the original ledger entry and found every completed appointment represented in payment history. Unit and integration tests cover immutable booked prices, duplicate prevention, preservation of received/refunded history, fee-plan changes, active-booking snapshots, per-doctor attribution and hospital totals. Dashboard tests cover focus refresh, visible-page polling, hidden/unmounted pages and coalescing slow requests. The real API browser workflow completes a booking as its doctor and checks the already-open admin revenue view plus the doctor earnings view on desktop and mobile.
+
+The expanded browser suite initially exhausted a shared localhost rate-limit bucket when both device projects ran together quickly. The workflow runner now creates a fresh disposable environment for each spec/device pair, retaining every project, test and skipped/flaky-result check. Production rate limits remain enforced.
