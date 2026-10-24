@@ -66,6 +66,7 @@ router.post('/', protect, authorize('patient'), validateObjectId('doctorId', { s
       notes: notes || '',
       symptoms: symptoms || '',
       feeAtBooking: doctor.fee,
+      feeSnapshotSource: 'booking', feeSnapshotAt: new Date(),
       bookingHold: { token, expiresAt: new Date(Date.now() + holdDurationMs) },
     });
 

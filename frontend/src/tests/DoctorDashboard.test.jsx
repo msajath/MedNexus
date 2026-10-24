@@ -35,6 +35,16 @@ test('completed appointments remain zero earnings when no net payment has been r
   expect(screen.queryByText(/\$999|\$5,994/)).not.toBeInTheDocument()
 })
 
+test('returning to an open doctor dashboard refreshes newly completed consultation earnings', async () => {
+  let amount = 0
+  apiFetchJson.mockImplementation(async url => url.endsWith('/payments/my') ? { earnings: earnings(amount) } : { appointments })
+  renderPage()
+  expect(await moneyCard().findByText('$0.00')).toBeInTheDocument()
+  amount = 125
+  fireEvent(window, new Event('focus'))
+  expect(await moneyCard().findByText('$125.00')).toBeInTheDocument()
+})
+
 test.each([
   ['a failed read', () => Promise.reject(new Error('Unavailable'))],
   ['a missing summary', () => Promise.resolve({})],

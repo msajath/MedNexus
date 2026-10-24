@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Sidebar from '../components/Sidebar'
 import StatCard from '../components/StatCard'
@@ -6,6 +6,7 @@ import Footer from '../components/Footer'
 import { specialties } from '../data/mockData'
 import { API_BASE, apiFetch } from '../config'
 import { appointmentStatuses, formatMoney } from '../utils/admin'
+import useDashboardRefresh from '../hooks/useDashboardRefresh'
 
 export default function AdminDashboard() {
   const navigate = useNavigate()
@@ -28,8 +29,8 @@ export default function AdminDashboard() {
   const [message, setMessage] = useState({ type: '', text: '' })
   const [createdCredentials, setCreatedCredentials] = useState(null) // Store new doctor credentials
 
-  const fetchAdminStats = async () => {
-    setLoading(true)
+  const fetchAdminStats = async ({ background = false } = {}) => {
+    if (!background) setLoading(true)
     setError('')
     try {
       const started = performance.now()
@@ -54,10 +55,7 @@ export default function AdminDashboard() {
     }
   }
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchAdminStats()
-  }, [])
+  const refreshDashboard = useDashboardRefresh(fetchAdminStats)
 
   const handleAddDoctor = async (e) => {
     e.preventDefault()
@@ -83,7 +81,7 @@ export default function AdminDashboard() {
         setShowAddDoctor(false)
         setNewDoctor({ name: '', email: '', specialty: 'General Practice', fee: 100 })
         setMessage({ type: '', text: '' })
-        fetchAdminStats()
+        refreshDashboard()
       } else {
         setMessage({ type: 'error', text: data.message || 'Error adding doctor' })
       }
@@ -214,10 +212,10 @@ export default function AdminDashboard() {
           <StatCard icon="medical_services" value={loading || error ? '—' : stats.totalDoctors} label="Registered Doctors" color="var(--color-primary)" />
           <StatCard icon="groups" value={loading || error ? '—' : stats.totalPatients} label="Registered Patients" color="var(--color-success)" />
           <StatCard icon="calendar_month" value={loading || error ? '—' : stats.monthlyAppointments} label="Monthly Appointments" color="var(--color-warning)" />
-          <StatCard icon="account_balance" value={loading || error ? '—' : formatMoney(earnings?.netReceived)} label="Net Received" color="#8b5cf6" />
+          <StatCard icon="account_balance" value={loading || error ? '—' : formatMoney(earnings?.netReceived, earnings?.currency)} label="Total Hospital Revenue" color="#8b5cf6" />
         </div>
 
-        {error && <div role="alert" className="mb-6 p-4 bg-red-50 text-red-700 rounded-xl">{error} <button onClick={fetchAdminStats} className="underline font-semibold">Try again</button></div>}
+        {error && <div role="alert" className="mb-6 p-4 bg-red-50 text-red-700 rounded-xl">{error} <button onClick={refreshDashboard} className="underline font-semibold">Try again</button></div>}
 
         {!loading && !error && <>
           <section className="mb-8" aria-labelledby="appointment-summary-title">

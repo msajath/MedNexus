@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Sidebar from '../components/Sidebar'
 import Footer from '../components/Footer'
 import { API_BASE, apiFetch } from '../config'
 import { formatMoney } from '../utils/admin'
+import useDashboardRefresh from '../hooks/useDashboardRefresh'
 
 export default function AdminDoctors() {
   const [doctors, setDoctors] = useState([])
@@ -64,9 +65,7 @@ export default function AdminDoctors() {
     })
   }
 
-  useEffect(() => {
-    fetchDoctorsAndEarnings()
-  }, [])
+  const refreshDashboard = useDashboardRefresh(fetchDoctorsAndEarnings)
 
   const handleDelete = async (userId, name) => {
     if (!window.confirm(`Deactivate ${name}'s account?`)) return
@@ -256,7 +255,7 @@ export default function AdminDoctors() {
         {error && (
           <div role="alert" className="p-4 mb-5 bg-red-50 text-red-700 rounded-xl flex items-center justify-between">
             <span>{error}</span>
-            <button onClick={fetchDoctorsAndEarnings} className="underline font-semibold ml-2">Reload data</button>
+            <button onClick={refreshDashboard} className="underline font-semibold ml-2">Reload data</button>
           </div>
         )}
 

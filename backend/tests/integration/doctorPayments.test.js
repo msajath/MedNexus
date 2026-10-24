@@ -8,6 +8,7 @@ const Appointment = require('../../models/Appointment');
 const Payment = require('../../models/Payment');
 const Payout = require('../../models/Payout');
 const assertTestDatabase = require('../helpers/testDatabase');
+const { buildLegacyEarningsPlan, applyLegacyEarningsPlan } = require('../../utils/legacyEarningsRepair');
 
 const withMongo = process.env.MONGO_TEST_URI ? describe : describe.skip;
 const auth = (user) => ({ Authorization: `Bearer ${jwt.sign({ id: user._id, version: user.tokenVersion || 0 }, process.env.JWT_SECRET, { expiresIn: '1h' })}` });
@@ -35,6 +36,38 @@ withMongo('Doctors can read only their own recorded-payment totals', () => {
     amountMinor, currency: 'USD', method: 'bank_transfer', reference: 'SECRET_BANK_REFERENCE',
     status, receivedAt: new Date(), recordedAt: new Date(), recordedBy: admin._id,
     ...(status === 'refunded' ? { refundedAt: new Date(), refundedBy: admin._id, refundReason: 'SECRET_REFUND_REASON' } : {}),
+  });
+
+  test('repairing legacy prices credits both hospital and the correct doctor once, while preserving existing receipts', async () => {
+    doctor.fee = 50; await doctor.save();
+    otherDoctor.fee = 40; await otherDoctor.save();
+    const create = (owner, status, time, extra = {}) => Appointment.create({ patient: patient._id, doctor: owner._id, date: '2030-01-07', status, time, ...extra });
+    const first = await create(doctor, 'completed', '09:00 AM');
+    await create(doctor, 'completed', '10:00 AM');
+    await create(otherDoctor, 'completed', '11:00 AM');
+    const active = await create(doctor, 'confirmed', '01:00 PM');
+    const paid = await create(doctor, 'completed', '02:00 PM');
+    await Payment.create({ appointment: paid._id, doctor: doctor._id, patient: patient._id,
+      amountMinor: 1700, currency: 'USD', method: 'cash', receivedAt: new Date(), recordedBy: admin._id });
+    const plan = buildLegacyEarningsPlan(await Appointment.find().lean(), [doctor, otherDoctor], await Payment.find().lean(), true);
+    expect(plan.items.filter(item => item.credit)).toHaveLength(3);
+    expect(await applyLegacyEarningsPlan(plan, admin._id)).toEqual({ snapshots: 4, completedReviewed: 3 });
+    await applyLegacyEarningsPlan(plan, admin._id);
+    expect(await Payment.countDocuments()).toBe(4);
+    expect(await Payment.countDocuments({ method: 'auto_credit' })).toBe(3);
+    const repaired = await Appointment.findById(first._id);
+    expect(repaired.feeAtBooking).toBe(50);
+    expect(repaired.feeSnapshotSource).toBe('legacy_admin_fee');
+    expect(repaired.feeRepairId).toBe(plan.id);
+    expect(String(repaired.feeSnapshotBy)).toBe(String(admin._id));
+    expect((await Appointment.findById(active._id)).feeAtBooking).toBe(50);
+    expect((await Appointment.findById(paid._id)).feeAtBooking).toBeUndefined();
+    const hospital = await request(app).get('/api/admin/earnings').set(auth(admin));
+    expect(hospital.body.earnings.netReceived).toBe(157);
+    expect(hospital.body.doctors.find(row => row.doctorId === String(doctor._id)).netReceived).toBe(117);
+    expect(hospital.body.doctors.find(row => row.doctorId === String(otherDoctor._id)).netReceived).toBe(40);
+    expect((await request(app).get('/api/payments/my').set(auth(doctorUser))).body.earnings.netReceived).toBe(117);
+    expect((await request(app).get('/api/admin/stats').set(auth(admin))).body.earnings.netReceived).toBe(157);
   });
 
   test('own summary includes received money and refunds while excluding other doctors and all receipt details', async () => {

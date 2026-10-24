@@ -35,7 +35,26 @@ test('shows operational counts and receipt-based net earnings for every doctor',
   expect(screen.getByText(/historical consultation fees do not count as payment/i)).toBeInTheDocument()
   expect(screen.getByRole('row', { name: /Dr. Zero/ })).toHaveTextContent('$0.00')
   expect(screen.getByRole('link', { name: /review leave requests/i })).toHaveAttribute('href', '/admin/leaves')
+  expect(within(screen.getByText('Total Hospital Revenue').parentElement).getByText('$125.00')).toBeInTheDocument()
   expect(screen.queryByText(/medical records|total revenue|15%/i)).not.toBeInTheDocument()
+})
+
+test('an open hospital dashboard refreshes revenue and each doctor when the tab regains focus', async () => {
+  let amount = 0
+  apiFetch.mockImplementation(async url => {
+    if (url.endsWith('/earnings')) return response({ earnings: { netReceived: amount }, doctors: [
+      { doctorId: 'one', name: 'Dr. Ada', netReceived: amount },
+    ] })
+    if (url.endsWith('/recent-activity')) return response({ activity: [] })
+    return response({ stats: { totalDoctors: 1, totalPatients: 1, monthlyAppointments: 1 } })
+  })
+  render(<MemoryRouter><AdminDashboard /></MemoryRouter>)
+  const card = () => within(screen.getByText('Total Hospital Revenue').parentElement)
+  expect(await card().findByText('$0.00')).toBeInTheDocument()
+  amount = 125
+  fireEvent(window, new Event('focus'))
+  expect(await card().findByText('$125.00')).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: /Dr. Ada/ })).toHaveTextContent('$125.00')
 })
 
 test('reports failed stats without presenting zero estimates as real data and permits retry', async () => {

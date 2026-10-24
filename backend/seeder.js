@@ -10,6 +10,9 @@ const User = require('./models/User');
 const Doctor = require('./models/Doctor');
 const Appointment = require('./models/Appointment');
 const Availability = require('./models/Availability');
+const Payment = require('./models/Payment');
+const Payout = require('./models/Payout');
+const { creditCompletedAppointment } = require('./utils/appointmentEarnings');
 
 dotenv.config();
 
@@ -297,6 +300,8 @@ const seedDB = async () => {
     await Doctor.deleteMany({});
     await Appointment.deleteMany({});
     await Availability.deleteMany({});
+    await Payment.deleteMany({});
+    await Payout.deleteMany({});
 
     // Create users
     console.log('👤 Creating users...');
@@ -405,7 +410,9 @@ const seedDB = async () => {
     ];
 
     for (const appt of appointmentData) {
-      await Appointment.create(appt);
+      const doctor = await Doctor.findById(appt.doctor);
+      const saved = await Appointment.create({ ...appt, feeAtBooking: doctor.fee, feeSnapshotSource: 'booking', feeSnapshotAt: new Date() });
+      if (saved.status === 'completed') await creditCompletedAppointment(saved, createdUsers['admin@mednexus.com']._id);
     }
     console.log(`   ✅ Created ${appointmentData.length} sample appointments`);
 

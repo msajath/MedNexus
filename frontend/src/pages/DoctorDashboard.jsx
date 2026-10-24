@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Sidebar from '../components/Sidebar'
@@ -6,6 +6,8 @@ import StatCard from '../components/StatCard'
 import Footer from '../components/Footer'
 import { getLocalDateString } from '../utils/date'
 import { API_BASE, apiFetchJson } from '../config'
+import useDashboardRefresh from '../hooks/useDashboardRefresh'
+import { formatMoney } from '../utils/admin'
 
 export default function DoctorDashboard() {
   const { user } = useAuth()
@@ -49,7 +51,7 @@ export default function DoctorDashboard() {
         todayCount: todayList.length,
         patientCount: patientIds.size,
         pendingCount: pending,
-        totalEarnings: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(paymentData.earnings.netReceived),
+        totalEarnings: formatMoney(paymentData.earnings.netReceived, paymentData.earnings.currency),
       })
       setPayouts(paymentData.payouts || [])
       setPayoutSummary({
@@ -64,9 +66,7 @@ export default function DoctorDashboard() {
     })
   }, [])
 
-  useEffect(() => {
-    fetchTodayAppointments()
-  }, [fetchTodayAppointments])
+  const refreshDashboard = useDashboardRefresh(fetchTodayAppointments)
 
   return (
     <div className="flex flex-col md:flex-row min-h-screen bg-surface">
@@ -82,7 +82,7 @@ export default function DoctorDashboard() {
           </Link>
         </div>
 
-        {error && <div role="alert" className="mb-5 rounded-xl bg-error-bg p-4 text-error">{error} <button type="button" onClick={fetchTodayAppointments} className="ml-2 underline">Try again</button></div>}
+        {error && <div role="alert" className="mb-5 rounded-xl bg-error-bg p-4 text-error">{error} <button type="button" onClick={refreshDashboard} className="ml-2 underline">Try again</button></div>}
         
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-4">
           <StatCard icon="calendar_today" value={loading || error ? '—' : stats.todayCount.toString()} label="Today's Appointments" color="var(--color-primary)" />

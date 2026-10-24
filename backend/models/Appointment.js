@@ -44,6 +44,10 @@ const appointmentSchema = new mongoose.Schema(
     },
     // Snapshot the agreed consultation fee. Missing legacy values stay unknown.
     feeAtBooking: { type: Number, min: 0, max: 1000000 },
+    feeSnapshotSource: { type: String, enum: ['booking', 'legacy_admin_fee'] },
+    feeSnapshotAt: Date,
+    feeSnapshotBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    feeRepairId: { type: String, match: /^[a-f0-9]{64}$/ },
     rescheduleHistory: {
       type: [{
         _id: false,
