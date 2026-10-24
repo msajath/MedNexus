@@ -26,8 +26,8 @@ async function main() {
   }
   const uri = process.env.MONGO_URI || process.env.MONGO_STANDARD_URI;
   validateMongoUriSecurity(uri, process.env.NODE_ENV);
-  await mongoose.connect(uri, { autoIndex: false, autoCreate: false, serverSelectionTimeoutMS: 12000 });
   try {
+    await mongoose.connect(uri, { autoIndex: false, autoCreate: false, serverSelectionTimeoutMS: 12000 });
     const [appointments, doctors, payments] = await Promise.all([
       Appointment.find({ bookingHold: { $exists: false }, status: { $in: ['completed', 'pending', 'confirmed'] } }).select('_id doctor status feeAtBooking').lean(),
       Doctor.find().select('_id fee').lean(),
@@ -49,9 +49,15 @@ async function main() {
   } finally { await mongoose.disconnect(); }
 }
 if (require.main === module) main().catch(error => {
-  // Driver errors can contain URIs or credential-bearing server details.
-  console.error(['MongoServerError', 'MongoServerSelectionError', 'MongoParseError', 'MongooseServerSelectionError'].includes(error.name)
-    ? 'Earnings repair could not connect or write to storage' : error.message);
+  // Only our fixed operator messages are safe to print. Any driver/filesystem
+  // error may contain a URI, server details or a sensitive local path.
+  const safeMessages = new Set(['Unknown repair argument', 'Missing repair argument value',
+    'Applying requires the reviewed --expected-plan hash and --actor-email',
+    'Repair plan changed; run a fresh dry-run and review it',
+    'The repair actor must be an active administrator',
+    'A planned appointment changed; rebuild and review the plan',
+    'A planned price changed; rebuild and review the plan']);
+  console.error(safeMessages.has(error.message) ? error.message : 'Earnings repair failed; check database access and the reviewed plan');
   process.exitCode = 1;
 });
 module.exports = main;
