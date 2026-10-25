@@ -86,6 +86,7 @@ router.post('/', protect, authorize('patient'), validateObjectId('doctorId', { s
     const populated = await Appointment.findById(appointment._id)
       .populate({
         path: 'doctor',
+        select: '_id user specialty fee',
         populate: { path: 'user', select: 'name email' },
       })
       .populate('patient', 'name email');
@@ -113,6 +114,7 @@ router.get('/my', protect, authorize('patient', 'doctor'), async (req, res) => {
       appointments = await Appointment.find({ patient: req.user._id, ...realAppointmentFilter })
         .populate({
           path: 'doctor',
+          select: '_id user specialty',
           populate: { path: 'user', select: 'name email' },
         })
         .sort({ createdAt: -1 });

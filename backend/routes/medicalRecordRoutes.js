@@ -25,6 +25,7 @@ router.get('/my', authorize('patient'), async (req, res) => {
     const records = await MedicalRecord.find({ patient: req.user._id, deletedAt: null })
       .populate({
         path: 'doctor',
+        select: '_id user specialty',
         populate: { path: 'user', select: 'name avatar specialty' },
       })
       .sort({ date: -1, createdAt: -1 });
@@ -59,7 +60,7 @@ router.post('/', authorize('patient'), recordRules, check, async (req, res) => {
     });
 
     if (typeof record.populate === 'function') {
-      await record.populate({ path: 'doctor', populate: { path: 'user', select: 'name avatar specialty' } });
+      await record.populate({ path: 'doctor', select: '_id user specialty', populate: { path: 'user', select: 'name avatar specialty' } });
     }
 
     res.status(201).json({ success: true, record });

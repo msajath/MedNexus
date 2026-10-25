@@ -292,6 +292,7 @@ const defaultAvailability = [
 // ──────────────────────────────────────────────
 const seedDB = async () => {
   try {
+    assertLocalSeedUris([process.env.MONGO_URI, process.env.MONGO_STANDARD_URI], process.env.NODE_ENV);
     await connectDB();
 
     // Clear existing data
@@ -424,19 +425,20 @@ const seedDB = async () => {
     console.log(`   Doctors:      ${doctorProfiles.length}`);
     console.log(`   Appointments: ${appointmentData.length}`);
     console.log('══════════════════════════════════════════');
-    console.log('\n🔑 Login credentials:');
-    console.log(`   Patient:  alex@mednexus.com / ${seedPassword}`);
-    console.log(`   Doctor:   richard.james@mednexus.com / ${seedPassword}`);
-    console.log(`   Admin:    admin@mednexus.com / ${seedPassword}`);
+    console.log('\nUse your privately configured SEED_PASSWORD for local sign-in.');
+    console.log('If no seed password was configured, use the local reset-password tool.');
     console.log('══════════════════════════════════════════\n');
 
     process.exit(0);
-  } catch (error) {
-    console.error('❌ Seeding failed:', error);
+  } catch {
+    // Validation errors may contain the submitted password. Never print them.
+    console.error('❌ Seeding failed. Check the local seed configuration; sensitive details are hidden.');
     process.exit(1);
   }
 };
 
-assertLocalSeedUris([process.env.MONGO_URI, process.env.MONGO_STANDARD_URI], process.env.NODE_ENV);
+if (require.main === module) {
+  seedDB();
+}
 
-seedDB();
+module.exports = { seedDB };

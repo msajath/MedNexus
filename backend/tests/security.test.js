@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const request = require('supertest');
 const express = require('express');
 // Exercise HTTP validation independently of connectivity. Unexpected model access
@@ -60,7 +62,16 @@ describe('HTTP security controls', () => {
   });
   test('form submissions and unknown routes do not reach the database', async () => {
     expect((await request(app).post('/api/auth/login').type('form').send({ email: 'a@example.test', password: 'password' })).status).toBe(415);
+    expect((await request(app).post('/api/auth/login').set('Content-Type', 'text/plain').send('email=a%40example.test')).status).toBe(415);
     expect((await request(app).get('/api/missing')).status).toBe(404);
+  });
+  test('frontend deployment configurations enforce Strict-Transport-Security', () => {
+    const vercelConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../../frontend/vercel.json'), 'utf8'));
+    const hstsVercel = vercelConfig.headers?.some((h) => h.headers?.some((item) => item.key === 'Strict-Transport-Security' && item.value.includes('max-age=')));
+    expect(hstsVercel).toBe(true);
+
+    const nginxHeaders = fs.readFileSync(path.join(__dirname, '../../frontend/security-headers.conf'), 'utf8');
+    expect(nginxHeaders).toMatch(/add_header Strict-Transport-Security/);
   });
   test('weak, overlong and multibyte passwords are rejected without echoing them', async () => {
     for (const password of ['short', 'x'.repeat(73), '😀'.repeat(20)]) {

@@ -50,7 +50,7 @@ export default function AdminAppointmentPayment({ appointment, onRefresh }) {
     <div className="min-w-64 max-w-sm text-xs" aria-label={`Payment for ${identity}`}>
       <p className="font-semibold text-navy">{status === 'unpaid' ? 'No payment recorded' : status === 'refunded' ? 'Refunded' : payment?.method === 'auto_credit' ? 'Earnings credited' : 'Payment received'}</p>
       {payment && <dl className="mt-2 space-y-1 text-navy-muted">
-        <div><dt className="inline font-semibold">Amount: </dt><dd className="inline">{formatMoney(payment.amount)}</dd></div>
+        <div><dt className="inline font-semibold">Amount: </dt><dd className="inline">{formatMoney(payment.amount, payment.currency)}</dd></div>
         <div><dt className="inline font-semibold">Method: </dt><dd className="inline">{paymentMethods[payment.method] || payment.method}</dd></div>
         <div><dt className="inline font-semibold">Receipt: </dt><dd className="inline break-all">{payment.id}</dd></div>
         {payment.reference && <div><dt className="inline font-semibold">Reference: </dt><dd className="inline break-all">{payment.reference}</dd></div>}
@@ -70,7 +70,7 @@ export default function AdminAppointmentPayment({ appointment, onRefresh }) {
       )}
       {status === 'received' && payment?.id && <details className="mt-3"><summary className="cursor-pointer font-semibold text-red-700">{payment.method === 'auto_credit' ? 'Reverse earnings credit' : 'Record issued refund'}</summary>
         <form aria-label={`Record refund for ${identity}`} onSubmit={event => savePayment(event, true)} className="space-y-3 mt-3">
-          <p className="text-navy-muted">{payment.method === 'auto_credit' ? `Reverse the ${formatMoney(payment.amount)} service earnings credit. This does not move money.` : `Only record this after the full ${formatMoney(payment.amount)} has already been refunded. This form does not send money.`}</p>
+          <p className="text-navy-muted">{payment.method === 'auto_credit' ? `Reverse the ${formatMoney(payment.amount, payment.currency)} service earnings credit. This does not move money.` : `Only record this after the full ${formatMoney(payment.amount, payment.currency)} has already been refunded. This form does not send money.`}</p>
           <label className="block font-semibold">Refund reason<textarea aria-label={`Refund reason for ${identity}`} required maxLength={1000} rows={2} value={refundReason} onChange={event => setRefundReason(event.target.value)} disabled={saving} className="block w-full mt-1 p-2 border border-slate-300 rounded-lg font-normal" /></label>
           <label className="flex items-start gap-2 text-navy"><input type="checkbox" required checked={refundConfirmed} onChange={event => setRefundConfirmed(event.target.checked)} disabled={saving} /><span>{payment.method === 'auto_credit' ? 'I confirm this earnings credit should be reversed.' : 'I confirm this payment has already been refunded in full.'}</span></label>
           <button disabled={saving || !refundConfirmed || !refundReason.trim()} type="submit" className="px-3 py-2 bg-red-50 text-red-700 border border-red-200 rounded-lg font-semibold disabled:opacity-50">{saving ? 'Saving refund...' : payment.method === 'auto_credit' ? 'Reverse credit' : 'Save issued refund'}</button>

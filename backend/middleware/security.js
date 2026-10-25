@@ -28,11 +28,12 @@ const validateRequest = (req, res, next) => {
     return res.status(400).json({ success: false, message: 'Invalid request input' });
   }
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    const hasBody = (Number(req.headers['content-length']) > 0) || Boolean(req.headers['transfer-encoding']);
+    if (hasBody && !req.is('application/json')) {
+      return res.status(415).json({ success: false, message: 'Use application/json' });
+    }
     if (req.body && (Array.isArray(req.body) || typeof req.body !== 'object')) {
       return res.status(400).json({ success: false, message: 'A JSON object is required' });
-    }
-    if (req.headers['content-length'] > 0 && !req.is('application/json')) {
-      return res.status(415).json({ success: false, message: 'Use application/json' });
     }
     // A custom header forces preflight for cross-origin cookie requests.
     if (req.headers.cookie?.includes('mednexus_session=') && req.headers['x-mednexus-request'] !== '1') {

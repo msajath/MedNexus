@@ -85,6 +85,23 @@ test('displays auto-credited payment details and receipt information without man
   expect(screen.queryByRole('button', { name: 'Save received payment' })).not.toBeInTheDocument()
 })
 
+test.each(['cash', 'auto_credit'])('preserves the LKR currency of a %s receipt and its refund confirmation', async method => {
+  const payment = { id: 'lkr-receipt', status: 'received', amount: 4250, currency: 'LKR', method }
+  apiFetch.mockResolvedValueOnce(response({ appointments: [{ ...appointments[1], paymentStatus: 'received', payment }] }))
+  render(<AdminAppointments />)
+
+  const amount = new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR' }).format(payment.amount)
+  // Preserve the locale's non-breaking space when matching the displayed amount.
+  expect(await screen.findByText(amount, { normalizer: value => value })).toBeInTheDocument()
+  expect(screen.queryByText('$4,250.00')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByText(method === 'auto_credit' ? 'Reverse earnings credit' : 'Record issued refund'))
+  const form = screen.getByRole('form', { name: 'Record refund for Pat Two' })
+  const explanation = within(form).getByText(method === 'auto_credit' ? /^Reverse the/ : /^Only record this/)
+  expect(explanation.textContent).toContain(amount)
+  expect(explanation).not.toHaveTextContent('$4,250.00')
+  expect(apiFetch).toHaveBeenCalledTimes(1)
+})
+
 test('shows automated credit indicators for unpaid appointments and verifies manual payment form is removed', async () => {
   apiFetch.mockResolvedValue(response({ appointments }))
   render(<AdminAppointments />)

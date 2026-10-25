@@ -78,7 +78,9 @@ router.post(
         await Doctor.create({
           user: user._id,
           specialty: req.body.specialty || 'General Practice',
-          fee: req.body.fee ?? 100,
+          // Applicant-controlled input cannot set the clinic's consultation charge.
+          // The administrator can replace this server default before approval.
+          fee: 100,
           licenseNumber: licenseNumber || '',
           location: req.body.location || '',
         });

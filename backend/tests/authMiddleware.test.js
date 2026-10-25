@@ -70,4 +70,11 @@ describe('authentication middleware', () => {
     expect(result.res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
     expect(result.next).not.toHaveBeenCalled();
   });
+
+  test('rejects request gracefully with 403 when req.user is undefined', async () => {
+    const result = await runMiddleware(authorize('admin'), {});
+    expect(result.res.status).toHaveBeenCalledWith(403);
+    expect(result.res.json).toHaveBeenCalledWith({ success: false, message: 'Not authorized to access this route' });
+    expect(result.next).not.toHaveBeenCalled();
+  });
 });

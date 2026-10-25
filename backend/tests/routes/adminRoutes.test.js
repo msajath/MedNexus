@@ -31,6 +31,14 @@ app.use('/api/admin', adminRoutes);
 describe('Admin Routes', () => {
   beforeEach(() => jest.clearAllMocks());
 
+  it.each(['!@'.repeat(10000), '!@!.' + '!.'.repeat(10000)])('rejects oversized email input before the fallback regex or database lookup (%#)', async email => {
+    const response = await request(app).post('/api/admin/doctors').send({ name: 'Synthetic doctor', email });
+    expect(response.status).toBe(400);
+    expect(User.findOne).not.toHaveBeenCalled();
+    expect(User.create).not.toHaveBeenCalled();
+    expect(Doctor.create).not.toHaveBeenCalled();
+  });
+
   it.each([null, '', true, -1, 1.001, 1000001])('rejects invalid admin-set fees without saving: %p', async fee => {
     const result = await request(app).put('/api/admin/doctors/507f1f77bcf86cd799439011/fee').send({ fee });
     expect(result.status).toBe(400);
