@@ -55,15 +55,15 @@ export default function HomePage() {
             <motion.div variants={itemVariants} className="flex items-center gap-2 mb-4">
               <img src={assets.group_profiles} alt="Profiles" className="h-8" />
               <span className="inline-flex items-center gap-1 px-3 py-1 bg-info-bg text-primary rounded-full text-xs font-semibold">
-                <span className="material-icons-outlined text-[14px]">verified</span>
-                Sri Lankan Healthcare Platform
+                <span className="material-icons-outlined text-[14px]">local_hospital</span>
+                Sri Lankan Private Hospital Network
               </span>
             </motion.div>
             <motion.h1 variants={itemVariants} className="text-[28px] md:text-5xl font-bold leading-tight md:leading-[1.2] tracking-tight text-navy mb-6">
-              Doctor Channeling &amp;<br />Appointments in Sri Lanka <span className="bg-linear-to-br from-primary to-primary-light bg-clip-text text-transparent">Made Simple</span>
+              Private Hospital Doctor Channeling &amp;<br />Appointments in Sri Lanka <span className="bg-linear-to-br from-primary to-primary-light bg-clip-text text-transparent">Made Simple</span>
             </motion.h1>
             <motion.p variants={itemVariants} className="text-base md:text-lg text-navy-muted leading-relaxed max-w-135 mb-8">
-              Connect with registered medical practitioners and specialists across Sri Lanka. Conveniently schedule clinic appointments and manage your health records in one secure platform.
+              Connect with leading consultant doctors and verified medical specialists across Sri Lanka's premier private hospitals. Conveniently schedule hospital channeling appointments and manage your health records in one secure platform.
             </motion.p>
             <motion.div variants={itemVariants} className="flex flex-col sm:flex-row gap-4 mb-10">
               <Link to="/doctors" className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-primary text-white text-base font-semibold rounded-xl hover:bg-primary-dark hover:-translate-y-px hover:shadow-md transition-all">
@@ -147,8 +147,8 @@ export default function HomePage() {
               <div className="w-14 h-14 rounded-xl bg-info-bg flex items-center justify-center mb-6">
                 <span className="material-icons-outlined text-primary text-[28px]">calendar_today</span>
               </div>
-              <h3 className="text-lg font-semibold text-navy mb-3">Easy Booking</h3>
-              <p className="text-base text-navy-muted leading-relaxed">Schedule your appointments in less than 2 minutes with our seamless interface.</p>
+              <h3 className="text-lg font-semibold text-navy mb-3">Easy Channeling</h3>
+              <p className="text-base text-navy-muted leading-relaxed">Schedule your hospital channeling appointments in less than 2 minutes with our seamless interface.</p>
             </motion.div>
             <motion.div 
               initial={{ opacity: 0, y: 30 }}
@@ -160,8 +160,8 @@ export default function HomePage() {
               <div className="w-14 h-14 rounded-xl bg-success-bg flex items-center justify-center mb-6">
                 <span className="material-icons-outlined text-success text-[28px]">verified_user</span>
               </div>
-              <h3 className="text-lg font-semibold text-navy mb-3">Verified Doctors</h3>
-              <p className="text-base text-navy-muted leading-relaxed">Medical practitioners submit their SLMC registration credentials for administrative review before listing.</p>
+              <h3 className="text-lg font-semibold text-navy mb-3">Verified Specialists</h3>
+              <p className="text-base text-navy-muted leading-relaxed">Hospital consultants submit their SLMC registration credentials for administrative review before listing.</p>
             </motion.div>
             <motion.div 
               initial={{ opacity: 0, y: 30 }}
@@ -173,8 +173,8 @@ export default function HomePage() {
               <div className="w-14 h-14 rounded-xl bg-warning-bg flex items-center justify-center mb-6">
                 <span className="material-icons-outlined text-warning text-[28px]">bolt</span>
               </div>
-              <h3 className="text-lg font-semibold text-navy mb-3">Track Your Booking</h3>
-              <p className="text-base text-navy-muted leading-relaxed">View your appointment details and follow your booking status from My Appointments.</p>
+              <h3 className="text-lg font-semibold text-navy mb-3">Track Your Channeling</h3>
+              <p className="text-base text-navy-muted leading-relaxed">View your appointment details and follow your channeling booking status from My Appointments.</p>
             </motion.div>
           </div>
         </div>
