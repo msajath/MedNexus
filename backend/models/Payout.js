@@ -21,8 +21,8 @@ const payoutSchema = new mongoose.Schema(
     },
     currency: {
       type: String,
-      default: 'USD',
-      enum: ['USD', 'LKR'],
+      default: 'LKR',
+      enum: ['LKR', 'USD'],
     },
     bankDetails: {
       bankName: { type: String, required: true },

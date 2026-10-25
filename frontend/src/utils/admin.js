@@ -14,8 +14,9 @@ export function summarizeAppointments(appointments) {
   return summary
 }
 
-export function formatMoney(value, currency = 'USD') {
+export function formatMoney(value, currency = 'LKR') {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 'Fee unavailable'
-  const locale = currency === 'LKR' ? 'en-LK' : 'en-US'
-  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value)
+  const effectiveCurrency = currency || 'LKR'
+  const locale = effectiveCurrency === 'USD' ? 'en-US' : 'en-LK'
+  return new Intl.NumberFormat(locale, { style: 'currency', currency: effectiveCurrency }).format(value)
 }

@@ -64,7 +64,7 @@ export default function AdminAppointmentPayment({ appointment, onRefresh }) {
           {appointment.status === 'completed'
             ? 'No credit recorded. Free or missing historical booked fees need no automatic charge.'
             : appointment.status === 'cancelled'
-            ? 'Cancelled appointment ($0.00)'
+            ? 'Cancelled appointment (LKR 0.00)'
             : 'Fee will auto-credit when marked Completed'}
         </p>
       )}

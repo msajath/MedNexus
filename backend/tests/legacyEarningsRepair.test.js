@@ -12,9 +12,9 @@ test('a legacy repair proposal uses approved current fees only for missing price
     { _id: 'unknown-doctor', doctor: 'missing', status: 'completed' },
   ], [{ _id: 'doctor', fee: 50 }], [{ appointment: 'paid', status: 'received' }, { appointment: 'refunded', status: 'refunded' }], true);
   expect(plan.items).toEqual([
-    { id: 'active', doctorId: 'doctor', status: 'confirmed', fee: 50, missing: true, currency: 'USD', credit: false },
-    { id: 'booked', doctorId: 'doctor', status: 'completed', fee: 125, missing: false, currency: 'USD', credit: true },
-    { id: 'legacy', doctorId: 'doctor', status: 'completed', fee: 50, missing: true, currency: 'USD', credit: true },
+    { id: 'active', doctorId: 'doctor', status: 'confirmed', fee: 50, missing: true, currency: 'LKR', credit: false },
+    { id: 'booked', doctorId: 'doctor', status: 'completed', fee: 125, missing: false, currency: 'LKR', credit: true },
+    { id: 'legacy', doctorId: 'doctor', status: 'completed', fee: 50, missing: true, currency: 'LKR', credit: true },
   ]);
   expect(plan.id).toMatch(/^[a-f0-9]{64}$/);
 });

@@ -20,13 +20,19 @@ describe('Sri Lankan Healthcare Regulatory Compliance & Localization Tests', () 
   afterEach(cleanup)
 
   test('formatMoney formats Sri Lankan Rupees (LKR) and USD accurately', () => {
-    // Default USD formatting (preserving backward compatibility)
-    expect(formatMoney(100)).toBe('$100.00')
-    expect(formatMoney(75.5)).toBe('$75.50')
+    // Default LKR formatting
+    const lkrDefault = formatMoney(100)
+    expect(lkrDefault).toMatch(/LKR|Rs/)
+    expect(lkrDefault).toContain('100.00')
+
+    // Explicit USD formatting
+    expect(formatMoney(100, 'USD')).toBe('$100.00')
+    expect(formatMoney(75.5, 'USD')).toBe('$75.50')
 
     // LKR formatting
     const lkrResult = formatMoney(2500, 'LKR')
     expect(lkrResult).toMatch(/LKR|Rs/)
+    expect(lkrResult).toContain('2,500.00')
 
     // Fallback for non-numbers
     expect(formatMoney(null)).toBe('Fee unavailable')

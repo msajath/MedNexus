@@ -37,7 +37,7 @@ async function main() {
     const summary = { plan: plan.id, snapshots: plan.items.filter(i => i.missing).length,
       completedCredits: plan.items.filter(i => i.credit).length,
       additionalRevenue: plan.items.filter(i => i.credit).reduce((sum, i) => sum + Math.round(i.fee * 100), 0) / 100,
-      currency: 'USD', mode: applying ? 'apply' : 'dry-run' };
+      currency: 'LKR', mode: applying ? 'apply' : 'dry-run' };
     if (value('--output')) fs.writeFileSync(value('--output'), JSON.stringify({ ...summary, items: plan.items }, null, 2));
     if (applying) {
       if (plan.id !== value('--expected-plan')) throw new Error('Repair plan changed; run a fresh dry-run and review it');

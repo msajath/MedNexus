@@ -20,7 +20,7 @@ test('shows administrative details, fee snapshots and overlapping reschedule his
   expect(await screen.findByText('Pat One')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'pending (1)' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'rescheduled (1)' })).toBeInTheDocument()
-  expect(screen.getByText('$75.00')).toBeInTheDocument()
+  expect(screen.getByText(/75\.00/)).toBeInTheDocument()
   expect(screen.getByText('Fee unavailable')).toBeInTheDocument()
   expect(screen.getByText('0771234567')).toBeInTheDocument()
   expect(screen.getByText(/Reschedule history \(1\)/)).toBeInTheDocument()
@@ -118,7 +118,7 @@ test('shows cancelled appointment notice and prevents manual payment input', asy
   render(<AdminAppointments />)
 
   expect(await screen.findByText('No payment recorded')).toBeInTheDocument()
-  expect(screen.getByText('Cancelled appointment ($0.00)')).toBeInTheDocument()
+  expect(screen.getByText('Cancelled appointment (LKR 0.00)')).toBeInTheDocument()
   expect(screen.queryByText('Record received payment')).not.toBeInTheDocument()
 })
 

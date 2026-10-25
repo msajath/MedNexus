@@ -11,7 +11,7 @@ async function creditCompletedAppointment(appointment, actorId) {
   if (await Payment.findOne({ appointment: appointment._id })) return;
   try {
     await Payment.create({ appointment: appointment._id, doctor: appointment.doctor, patient: appointment.patient,
-      amountMinor, currency: 'USD', method: 'auto_credit', reference: `AUTO-${appointment._id}`,
+      amountMinor, currency: 'LKR', method: 'auto_credit', reference: `AUTO-${appointment._id}`,
       status: 'received', receivedAt: new Date(), recordedBy: actorId });
   } catch (error) {
     if (error.code === 11000 && await Payment.findOne({ appointment: appointment._id })) return;

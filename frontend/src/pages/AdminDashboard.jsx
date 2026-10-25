@@ -141,7 +141,7 @@ export default function AdminDashboard() {
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-sm font-medium text-navy">Consultation Fee ($)</label>
+                  <label className="text-sm font-medium text-navy">Consultation Fee (LKR)</label>
                   <input type="number" required className="w-full p-2.5 border-[1.5px] border-slate-300 rounded-lg text-sm" value={newDoctor.fee} onChange={(e) => setNewDoctor({...newDoctor, fee: Number(e.target.value)})} />
                 </div>
                 

@@ -88,7 +88,7 @@ withMongo('Doctors can read only their own recorded-payment totals', () => {
     await receipt(otherDoctor, 90000);
     const result = await request(app).get('/api/payments/my').set(auth(doctorUser));
     expect(result.status).toBe(200);
-    expect(result.body.earnings).toEqual({ receivedAmount: 0, refundedAmount: 0, netReceived: 0, receivedPayments: 0, currency: 'USD', basis: 'recorded_payments' });
+    expect(result.body.earnings).toEqual({ receivedAmount: 0, refundedAmount: 0, netReceived: 0, receivedPayments: 0, currency: 'LKR', basis: 'recorded_payments' });
   });
 
   test('anonymous, patient and admin callers cannot use a doctor-only payment summary', async () => {

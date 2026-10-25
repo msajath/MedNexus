@@ -26,7 +26,7 @@ router.post('/payouts', validateObjectId('doctorId', { source: 'body' }), [
     const availableMinor = Math.round((earnings.netReceived - totalPaidOut - reservedPayouts) * 100);
     if (amountMinor > availableMinor) return res.status(409).json({ success: false, message: 'Payout exceeds the available earnings balance' });
     const payout = await Payout.create({
-      doctor: doctor._id, doctorUser: doctor.user, amount: amountMinor / 100, currency: 'USD',
+      doctor: doctor._id, doctorUser: doctor.user, amount: amountMinor / 100, currency: req.body.currency || earnings.currency || 'LKR',
       bankDetails: {
         bankName: req.body.bankDetails.bankName, accountNumber: req.body.bankDetails.accountNumber,
         accountHolderName: req.body.bankDetails.accountHolderName,

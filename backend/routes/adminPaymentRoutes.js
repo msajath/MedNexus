@@ -16,7 +16,7 @@ const validIdempotencyKey = (value) => !value || (value.length <= 128 && /^[A-Za
 
 router.post('/appointments/:id/payment', validateObjectId('id'), [
   body('amount').custom(validAmount).withMessage('Use a positive amount with at most two decimal places, up to 1,000,000'),
-  body('currency').isString().bail().equals('USD'),
+  body('currency').optional().isString().bail().isIn(['LKR', 'USD']),
   body('method').isString().bail().isIn(['cash', 'bank_transfer', 'card', 'other']),
   text('reference', 120),
   body('receivedAt').optional().isString().bail().isISO8601({ strict: true, strictSeparator: true }).bail()
@@ -27,10 +27,11 @@ router.post('/appointments/:id/payment', validateObjectId('id'), [
     if (!validIdempotencyKey(key)) return res.status(400).json({ success: false, message: 'Invalid Idempotency-Key' });
     const reference = normalizePaymentReference(req.body.reference);
     const amountMinor = Math.round(req.body.amount * 100);
+    const currency = req.body.currency || 'LKR';
     // Replays return the original audit metadata, including receivedAt. A later
     // cancellation, refund or account cleanup must not turn a retry into a new receipt.
     const fingerprint = paymentFingerprint({
-      appointmentId: req.params.id.toLowerCase(), amountMinor, currency: 'USD', method: req.body.method, reference,
+      appointmentId: req.params.id.toLowerCase(), amountMinor, currency, method: req.body.method, reference,
     });
     if (key) {
       const existing = await Payment.findOne({ recordedBy: req.user._id, idempotencyKey: key });
@@ -47,7 +48,7 @@ router.post('/appointments/:id/payment', validateObjectId('id'), [
     if (appointment.status === 'cancelled') return res.status(409).json({ success: false, message: 'Cannot record a payment for a cancelled appointment' });
     const payment = await Payment.create({
       appointment: appointment._id, doctor: appointment.doctor, patient: appointment.patient,
-      amountMinor, currency: 'USD', method: req.body.method, reference,
+      amountMinor, currency, method: req.body.method, reference,
       receivedAt: req.body.receivedAt ? new Date(req.body.receivedAt) : new Date(),
       recordedAt: new Date(), recordedBy: req.user._id, status: 'received',
       ...(key && { idempotencyKey: key, idempotencyFingerprint: fingerprint }),
@@ -62,7 +63,8 @@ router.post('/appointments/:id/payment', validateObjectId('id'), [
           const existing = await Payment.findOne({ recordedBy: req.user._id, idempotencyKey: key });
           if (existing) {
             const reference = normalizePaymentReference(req.body.reference);
-            const fingerprint = paymentFingerprint({ appointmentId: req.params.id.toLowerCase(), amountMinor: Math.round(req.body.amount * 100), currency: 'USD', method: req.body.method, reference });
+            const currency = req.body.currency || 'LKR';
+            const fingerprint = paymentFingerprint({ appointmentId: req.params.id.toLowerCase(), amountMinor: Math.round(req.body.amount * 100), currency, method: req.body.method, reference });
             if (existing.idempotencyFingerprint === fingerprint) {
               res.set('Idempotency-Key', key);
               return res.status(200).json({ success: true, payment: serializePayment(existing) });

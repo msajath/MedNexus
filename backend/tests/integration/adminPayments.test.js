@@ -144,7 +144,7 @@ withMongo('Audited manual payment receipts', () => {
   test('booking completion or fee snapshots never fabricate a received payment', async () => {
     await Appointment.updateOne({ _id: booking._id }, { status: 'completed', feeAtBooking: 500 });
     const stats = await request(app).get('/api/admin/stats').set(auth(admin));
-    expect(stats.body.earnings).toEqual({ receivedAmount: 0, refundedAmount: 0, netReceived: 0, receivedPayments: 0, currency: 'USD', basis: 'recorded_payments' });
+    expect(stats.body.earnings).toEqual({ receivedAmount: 0, refundedAmount: 0, netReceived: 0, receivedPayments: 0, currency: 'LKR', basis: 'recorded_payments' });
     const listing = await request(app).get('/api/admin/appointments').set(auth(admin));
     expect(listing.body.appointments[0]).toMatchObject({ paymentStatus: 'unpaid', payment: null });
     expect((await receive()).status).toBe(201);
@@ -173,7 +173,7 @@ withMongo('Audited manual payment receipts', () => {
 
   test('refuses held bookings, unknown appointments and invalid or excessive receipt amounts', async () => {
     const bodies = [0, -1, 1.001, 1000000.01, '80.29', null].map((amount) => ({ ...payload, amount }));
-    bodies.push({ ...payload, currency: 'LKR' }, { ...payload, currency: ['USD'] }, { ...payload, method: 'crypto' }, { ...payload, receivedAt: 'not-a-date' }, { ...payload, receivedAt: '2099-01-01T00:00:00Z' }, { ...payload, receivedAt: '2026-01-01' });
+    bodies.push({ ...payload, currency: 'EUR' }, { ...payload, currency: ['USD'] }, { ...payload, method: 'crypto' }, { ...payload, receivedAt: 'not-a-date' }, { ...payload, receivedAt: '2099-01-01T00:00:00Z' }, { ...payload, receivedAt: '2026-01-01' });
     for (const body of bodies) expect((await receive(body)).status).toBe(400);
     expect(await Payment.countDocuments()).toBe(0);
     await Appointment.updateOne({ _id: booking._id }, { bookingHold: { token: 'hidden', expiresAt: new Date(Date.now() + 60000) } });

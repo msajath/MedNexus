@@ -20,7 +20,7 @@ function buildLegacyEarningsPlan(appointments, doctors, payments, includeActive 
     const fee = missing ? doctor?.fee : appointment.feeAtBooking;
     if (!validFee(fee) || (!missing && fee === 0)) continue;
     items.push({ id: String(appointment._id), doctorId: String(appointment.doctor), status: appointment.status,
-      fee, missing, currency: 'USD', credit: appointment.status === 'completed' && fee > 0 });
+      fee, missing, currency: 'LKR', credit: appointment.status === 'completed' && fee > 0 });
   }
   items.sort((a, b) => a.id.localeCompare(b.id));
   const id = crypto.createHash('sha256').update(JSON.stringify(items)).digest('hex');

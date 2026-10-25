@@ -35,7 +35,7 @@ const summarizePayments = (payments) => {
     else receivedPayments += 1;
   }
   return { receivedAmount: grossMinor / 100, refundedAmount: refundedMinor / 100,
-    netReceived: (grossMinor - refundedMinor) / 100, receivedPayments, currency: detectedCurrency || 'USD', basis: 'recorded_payments' };
+    netReceived: (grossMinor - refundedMinor) / 100, receivedPayments, currency: detectedCurrency || 'LKR', basis: 'recorded_payments' };
 };
 
 const withAppointmentPayments = async (appointments) => {

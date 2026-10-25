@@ -130,7 +130,7 @@ export default function AdminDoctors() {
         setDoctors(prev => prev.map(d => (d._id === doctorId || d.id === doctorId) ? { ...d, fee: feeNum } : d))
         setSelected(prev => ({ ...prev, fee: feeNum }))
         setEditingFee(false)
-        setFeeNotice(`Fee successfully updated to $${feeNum}.`)
+        setFeeNotice(`Fee successfully updated to Rs. ${feeNum}.`)
         setTimeout(() => setFeeNotice(''), 4000)
       } else {
         setFeeNotice(data.message || 'Unable to update consultation fee.')
@@ -486,19 +486,19 @@ export default function AdminDoctors() {
                       {editingFee ? (
                         <form onSubmit={handleSaveFee} className="space-y-3 mt-2">
                           <div>
-                            <label className="text-xs font-medium text-navy block mb-1">Set Doctor Consultation Charge (USD)</label>
+                            <label className="text-xs font-medium text-navy block mb-1">Set Doctor Consultation Charge (LKR)</label>
                             <div className="relative">
-                              <span className="absolute left-3 top-2.5 text-navy font-semibold">$</span>
+                              <span className="absolute left-3 top-2.5 text-navy font-semibold">Rs.</span>
                               <input
                                 type="number"
                                 min="0"
-                                step="0.01"
+                                step="1"
                                 max="1000000"
                                 required
                                 value={feeInput}
                                 onChange={(e) => setFeeInput(e.target.value)}
-                                className="w-full pl-7 pr-3 py-2 border border-cyan-300 rounded-lg text-sm bg-white font-semibold text-navy outline-none focus:border-primary"
-                                placeholder="100"
+                                className="w-full pl-10 pr-3 py-2 border border-cyan-300 rounded-lg text-sm bg-white font-semibold text-navy outline-none focus:border-primary"
+                                placeholder="2500"
                               />
                             </div>
                           </div>
@@ -719,7 +719,7 @@ export default function AdminDoctors() {
                   <div className="text-right">
                     <span className="text-xs text-outline uppercase font-semibold">Available Unpaid Balance</span>
                     <p className="font-bold text-lg text-emerald-700">
-                      ${Number(payoutModalDoctor.pendingBalance || 0).toFixed(2)}
+                      Rs. {Number(payoutModalDoctor.pendingBalance || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </p>
                   </div>
                 </div>
@@ -727,19 +727,19 @@ export default function AdminDoctors() {
                 {/* Amount to send */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-bold text-navy uppercase">Payout Amount (USD)</label>
+                    <label className="text-xs font-bold text-navy uppercase">Payout Amount (LKR)</label>
                     {payoutModalDoctor.pendingBalance > 0 && (
                       <button
                         type="button"
                         onClick={() => setPayoutForm({ ...payoutForm, amount: String(payoutModalDoctor.pendingBalance) })}
                         className="text-xs font-bold text-primary hover:underline"
                       >
-                        Use available balance (${Number(payoutModalDoctor.pendingBalance).toFixed(2)})
+                        Use available balance (Rs. {Number(payoutModalDoctor.pendingBalance).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
                       </button>
                     )}
                   </div>
                   <div className="relative">
-                    <span className="absolute left-3 top-2.5 text-navy font-bold">$</span>
+                    <span className="absolute left-3 top-2.5 text-navy font-bold">Rs.</span>
                     <input
                       type="number"
                       step="0.01"
@@ -747,7 +747,7 @@ export default function AdminDoctors() {
                       required
                       value={payoutForm.amount}
                       onChange={(e) => setPayoutForm({ ...payoutForm, amount: e.target.value })}
-                      className="w-full pl-7 pr-3 py-2.5 border-[1.5px] border-slate-300 rounded-xl text-base font-bold text-navy outline-none focus:border-primary"
+                      className="w-full pl-10 pr-3 py-2.5 border-[1.5px] border-slate-300 rounded-xl text-base font-bold text-navy outline-none focus:border-primary"
                       placeholder="0.00"
                     />
                   </div>

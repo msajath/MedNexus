@@ -6,7 +6,7 @@ test('actual receipt summaries use integer cents and deduct audited refunds', ()
   expect(summarizePayments([
     { amountMinor: 10010, status: 'received' }, { amountMinor: 2020, status: 'received' },
     { amountMinor: 5005, status: 'refunded' },
-  ])).toEqual({ receivedAmount: 170.35, refundedAmount: 50.05, netReceived: 120.3, receivedPayments: 2, currency: 'USD', basis: 'recorded_payments' });
+  ])).toEqual({ receivedAmount: 170.35, refundedAmount: 50.05, netReceived: 120.3, receivedPayments: 2, currency: 'LKR', basis: 'recorded_payments' });
   expect(summarizePayments([])).toMatchObject({ receivedAmount: 0, refundedAmount: 0, netReceived: 0, receivedPayments: 0 });
 });
 
