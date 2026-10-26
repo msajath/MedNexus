@@ -55,7 +55,7 @@ router.get('/stats', async (req, res) => {
         totalAppointments: totalAppointments.toLocaleString(),
         monthlyAppointments: monthlyAppointments.toLocaleString(),
         pendingApprovals: pendingApprovals.toString(),
-        revenue: `$${earnings.netReceived.toLocaleString()}`,
+        revenue: `LKR ${earnings.netReceived.toLocaleString()}`,
       },
       appointmentSummary,
       earnings,

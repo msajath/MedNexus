@@ -213,7 +213,7 @@ export default function BookAppointment() {
                     </div>
                     <div className="mt-4 lg:mt-0 text-left lg:text-right">
                       <span className="block text-sm text-navy-muted">Consultation Fee</span>
-                      <span className="block text-2xl font-bold text-navy">{doctor.currency === 'USD' ? `$${doctor.fee}` : `Rs. ${doctor.fee}`}</span>
+                      <span className="block text-2xl font-bold text-navy">{`Rs. ${doctor.fee}`}</span>
                     </div>
                   </div>
 
@@ -302,7 +302,7 @@ export default function BookAppointment() {
                   </div>
                   <div className="flex justify-between py-3 text-lg font-semibold mt-2">
                     <span className="text-outline">Fee</span>
-                    <span className="text-primary font-bold">{doctor.currency === 'USD' ? `$${doctor.fee}` : `Rs. ${doctor.fee}`}</span>
+                    <span className="text-primary font-bold">{`Rs. ${doctor.fee}`}</span>
                   </div>
                   {bookingError && <p role="alert" className="mt-3 text-sm text-red-600">{bookingError}</p>}
                   <button 

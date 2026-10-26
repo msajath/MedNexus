@@ -274,17 +274,17 @@ export default function AdminDoctors() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5">
                 <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
                   <span className="text-xs uppercase font-semibold text-navy-muted">Total Hospital Revenue</span>
-                  <p className="text-2xl font-bold text-navy mt-1">{formatMoney(earnings?.netReceived)}</p>
+                  <p className="text-2xl font-bold text-navy mt-1">{formatMoney(earnings?.netReceived, 'LKR')}</p>
                   <p className="text-xs text-navy-muted mt-1">From all completed appointments</p>
                 </div>
                 <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
                   <span className="text-xs uppercase font-semibold text-navy-muted">Total Paid to Doctors (Salary)</span>
-                  <p className="text-2xl font-bold text-primary mt-1">{formatMoney(totalDoctorPayouts)}</p>
+                  <p className="text-2xl font-bold text-primary mt-1">{formatMoney(totalDoctorPayouts, 'LKR')}</p>
                   <p className="text-xs text-navy-muted mt-1">Confirmed bank transfers: {confirmedTransferCount}</p>
                 </div>
                 <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
                   <span className="text-xs uppercase font-semibold text-navy-muted">Hospital Retained Profit</span>
-                  <p className="text-2xl font-bold text-green-700 mt-1">{formatMoney(hospitalRetained)}</p>
+                  <p className="text-2xl font-bold text-green-700 mt-1">{formatMoney(hospitalRetained, 'LKR')}</p>
                   <p className="text-xs text-navy-muted mt-1">Net after doctor salary disbursements</p>
                 </div>
               </div>
@@ -318,14 +318,14 @@ export default function AdminDoctors() {
                           </td>
                           <td className="p-3 text-navy-muted">{doc.specialty || '—'}</td>
                           <td className="p-3 font-semibold text-navy">
-                            ${feeDisplay}
+                            LKR {feeDisplay}
                             <span className="block text-[11px] text-navy-muted font-normal">Fixed by Admin</span>
                           </td>
-                          <td className="p-3 font-semibold text-navy">{formatMoney(doc.netReceived)}</td>
-                          <td className="p-3 text-primary font-medium">{formatMoney(doc.totalPaidOut || 0)}</td>
+                          <td className="p-3 font-semibold text-navy">{formatMoney(doc.netReceived, 'LKR')}</td>
+                          <td className="p-3 text-primary font-medium">{formatMoney(doc.totalPaidOut || 0, 'LKR')}</td>
                           <td className="p-3">
                             <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${(doc.pendingBalance || doc.netReceived) > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-600'}`}>
-                              {formatMoney(doc.pendingBalance ?? doc.netReceived ?? 0)}
+                              {formatMoney(doc.pendingBalance ?? doc.netReceived ?? 0, 'LKR')}
                             </span>
                           </td>
                           <td className="p-3 text-center">
@@ -416,7 +416,7 @@ export default function AdminDoctors() {
                   <div className="mt-3 pt-3 border-t border-surface-container-high grid grid-cols-2 gap-3 text-xs">
                     <div>
                       <span className="text-outline uppercase tracking-wider font-semibold block text-[10px]">Consultation Charge</span>
-                      <span className="text-navy font-semibold">${doc.fee ?? 100} (Set by Admin)</span>
+                      <span className="text-navy font-semibold">{formatMoney(doc.fee ?? 2500, 'LKR')} (Set by Admin)</span>
                     </div>
                     <div>
                       <span className="text-outline uppercase tracking-wider font-semibold block text-[10px]">Email</span>
@@ -522,7 +522,7 @@ export default function AdminDoctors() {
                         </form>
                       ) : (
                         <div>
-                          <p className="text-2xl font-bold text-navy">${selected.fee ?? 100}</p>
+                          <p className="text-2xl font-bold text-navy">{formatMoney(selected.fee ?? 2500, 'LKR')}</p>
                           <p className="text-xs text-navy-muted mt-1">This charge is fixed by administrator only and visible to patients on the home page.</p>
                         </div>
                       )}

@@ -236,7 +236,7 @@ export default function DoctorProfile() {
                     </p>
                   </div>
 
-                  <p className="text-[1.1rem] text-slate-600">Appointment fee: <span className="font-bold text-navy">{doctor.currency === 'USD' ? `$${doctor.fee}` : `Rs. ${doctor.fee}`}</span></p>
+                  <p className="text-[1.1rem] text-slate-600">Appointment fee: <span className="font-bold text-navy">{`Rs. ${doctor.fee}`}</span></p>
                 </div>
               </div>
 
