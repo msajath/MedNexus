@@ -2,9 +2,6 @@
 
 Healthcare appointment platform with a React/Vite frontend and Express/MongoDB API.
 
-See [DATABASE_SECURITY.md](DATABASE_SECURITY.md) for database checks and Atlas security settings.
-See [DEPLOYMENT.md](DEPLOYMENT.md) for production hosting, health checks, and outage recovery.
-
 ## Local development with Docker
 
 1. Copy root `.env.example` to `.env`.
@@ -149,9 +146,6 @@ To rerun a failed workflow, open the failed run, choose **Re-run failed jobs**,
 and inspect the new run rather than assuming the previous result changed.
 Never use `npm audit fix --force` without reviewing compatibility and a
 separate dependency change.
-
-Atlas dashboard settings still need the manual checks in
-[DATABASE_SECURITY.md](DATABASE_SECURITY.md).
 
 New passwords require at least 10 characters and no more than 72 UTF-8 bytes.
 Common passwords and passwords matching the account name or email are rejected.
