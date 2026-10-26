@@ -11,7 +11,7 @@ const dateAhead = (days = 0) => {
 const paymentSummary = payments => {
   const receivedAmount = payments.reduce((total, payment) => total + payment.amount, 0)
   const refundedAmount = payments.filter(payment => payment.status === 'refunded').reduce((total, payment) => total + payment.amount, 0)
-  return { receivedAmount, refundedAmount, netReceived: receivedAmount - refundedAmount, receivedPayments: payments.filter(payment => payment.status === 'received').length, currency: 'USD', basis: 'recorded_payments' }
+  return { receivedAmount, refundedAmount, netReceived: receivedAmount - refundedAmount, receivedPayments: payments.filter(payment => payment.status === 'received').length, currency: 'LKR', basis: 'recorded_payments' }
 }
 const mockAPI = async (page, role = null) => {
   const state = { role, records: [], read: false, status: 'new', appointment: null, leaves: [], payments: [], adminRecordRequests: 0 }

@@ -141,6 +141,17 @@ withMongo('Audited manual payment receipts', () => {
     expect((await request(app).post(`/api/admin/payments/${receipt.id}/refund`).set(auth(admin)).send({ reason: 'Repeat' })).status).toBe(409);
   });
 
+  test('new receipts default to LKR and stats preserve the currency and decimal amount', async () => {
+    const lkrReceipt = { ...payload };
+    delete lkrReceipt.currency;
+    const result = await receive(lkrReceipt);
+    expect(result.status).toBe(201);
+    expect(result.body.payment).toMatchObject({ amount: 80.29, currency: 'LKR' });
+    const stats = await request(app).get('/api/admin/stats').set(auth(admin));
+    expect(stats.body.earnings).toMatchObject({ netReceived: 80.29, currency: 'LKR' });
+    expect(stats.body.stats.revenue.replace(/\s+/g, ' ')).toBe('LKR 80.29');
+  });
+
   test('booking completion or fee snapshots never fabricate a received payment', async () => {
     await Appointment.updateOne({ _id: booking._id }, { status: 'completed', feeAtBooking: 500 });
     const stats = await request(app).get('/api/admin/stats').set(auth(admin));

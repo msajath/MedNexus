@@ -130,7 +130,7 @@ test('admin-set charges remain read-only for the doctor and appear on public pag
     expect((await forged.json()).user.doctorProfile.fee).toBe(0)
     await page.goto('/')
     const card = page.locator(`#doctor-card-${me.doctorProfile._id}`)
-    await expect(card.getByText('$0', { exact: true })).toBeVisible()
+    await expect(card.getByText('Rs. 0', { exact: true })).toBeVisible()
     const doctors = (await (await page.request.get('/api/doctors')).json()).doctors
     expect(doctors.find(doctor => (doctor._id || doctor.id) === me.doctorProfile._id).fee).toBe(0)
   } finally {
