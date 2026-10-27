@@ -11,6 +11,7 @@ const MedicalRecord = require('../../models/MedicalRecord');
 const Message = require('../../models/Message');
 const ContactMessage = require('../../models/ContactMessage');
 const Payment = require('../../models/Payment');
+const Payout = require('../../models/Payout');
 const { defaultSchedule } = require('../../utils/slots');
 const assertTestDatabase = require('../helpers/testDatabase');
 jest.mock('../../utils/mailer', () => ({ sendMail: jest.fn().mockResolvedValue({}) }));
@@ -31,7 +32,7 @@ withMongo('Real database API workflows', () => {
     await Promise.all([User.createIndexes(), Appointment.createIndexes(), Availability.createIndexes()]);
   });
   beforeEach(async () => {
-    for (const model of [User, Doctor, Appointment, Availability, MedicalRecord, Message, ContactMessage, Payment]) await model.deleteMany({});
+    for (const model of [User, Doctor, Appointment, Availability, MedicalRecord, Message, ContactMessage, Payment, Payout]) await model.deleteMany({});
     const create = (role, suffix = '') => User.create({ name: `QA ${role}${suffix}`, email: `${role}${suffix}@example.test`, password, role, isVerified: true });
     [patient, otherPatient, doctorUser, admin] = await Promise.all([create('patient'), create('patient', '2'), create('doctor'), create('admin')]);
     doctor = await Doctor.create({ user: doctorUser._id, specialty: 'General Practice', fee: 125 });

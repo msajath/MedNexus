@@ -6,6 +6,7 @@ const User = require('../../models/User');
 const Doctor = require('../../models/Doctor');
 const Appointment = require('../../models/Appointment');
 const Payment = require('../../models/Payment');
+const Payout = require('../../models/Payout');
 const assertTestDatabase = require('../helpers/testDatabase');
 
 const withMongo = process.env.MONGO_TEST_URI ? describe : describe.skip;
@@ -18,16 +19,19 @@ withMongo('Audited manual payment receipts', () => {
   beforeAll(async () => {
     assertTestDatabase(process.env.MONGO_TEST_URI);
     await mongoose.connect(process.env.MONGO_TEST_URI, { autoIndex: false });
-    await Promise.all([User.createIndexes(), Appointment.createIndexes(), Payment.createIndexes()]);
+    await Promise.all([User.createIndexes(), Appointment.createIndexes(), Payment.createIndexes(), Payout.createIndexes()]);
   });
   beforeEach(async () => {
-    await Promise.all([User.deleteMany({}), Doctor.deleteMany({}), Appointment.deleteMany({}), Payment.deleteMany({})]);
+    await Promise.all([User.deleteMany({}), Doctor.deleteMany({}), Appointment.deleteMany({}), Payment.deleteMany({}), Payout.deleteMany({})]);
     const create = (role) => User.create({ name: `QA ${role}`, email: `pay-${role}@example.test`, password: 'QA-password-12345', role, isVerified: true });
     [admin, patient, doctorUser] = await Promise.all(['admin', 'patient', 'doctor'].map(create));
     doctor = await Doctor.create({ user: doctorUser._id, specialty: 'General Practice', fee: 500 });
     booking = await Appointment.create({ patient: patient._id, doctor: doctor._id, date: '2030-01-07', time: '10:00 AM', status: 'confirmed', feeAtBooking: 500, notes: 'SECRET_CLINICAL', symptoms: 'SECRET_CLINICAL' });
   });
-  afterAll(async () => mongoose.disconnect());
+  afterAll(async () => {
+    await Promise.all([User.deleteMany({}), Doctor.deleteMany({}), Appointment.deleteMany({}), Payment.deleteMany({}), Payout.deleteMany({})]);
+    await mongoose.disconnect();
+  });
   const receive = (body = payload) => request(app).post(`/api/admin/appointments/${booking._id}/payment`).set(auth(admin)).send(body);
   const receiveWithKey = (key, body = payload) => request(app).post(`/api/admin/appointments/${booking._id}/payment`).set(auth(admin)).set('Idempotency-Key', key).send(body);
 
@@ -177,7 +181,8 @@ withMongo('Audited manual payment receipts', () => {
     const receipt = (await receive()).body.payment;
     await Promise.all([Appointment.deleteOne({ _id: booking._id }), Doctor.deleteOne({ _id: doctor._id })]);
     const earnings = await request(app).get('/api/admin/earnings').set(auth(admin));
-    expect(earnings.body.doctors[0]).toMatchObject({ doctorId: String(doctor._id), name: 'Removed doctor', netReceived: 80.29, receivedPayments: 1 });
+    const doctorRow = earnings.body.doctors.find((row) => row.doctorId === String(doctor._id)) || earnings.body.doctors[0];
+    expect(doctorRow).toMatchObject({ doctorId: String(doctor._id), name: 'Removed doctor', netReceived: 80.29, receivedPayments: 1 });
     const history = await request(app).get(`/api/admin/payments?doctorId=${doctor._id}`).set(auth(admin));
     expect(history.body.payments[0]).toMatchObject({ id: receipt.id, doctorId: String(doctor._id), patientId: String(patient._id) });
     expect((await request(app).post(`/api/admin/payments/${receipt.id}/refund`).set(auth(admin)).send({ reason: 'Verified refund after account removal' })).status).toBe(200);

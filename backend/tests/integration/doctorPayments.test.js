@@ -30,7 +30,10 @@ withMongo('Doctors can read only their own recorded-payment totals', () => {
       Doctor.create({ user: otherDoctorUser._id, specialty: 'Dermatology', fee: 900 }),
     ]);
   });
-  afterAll(async () => mongoose.disconnect());
+  afterAll(async () => {
+    await Promise.all([Payment.deleteMany({}), Payout.deleteMany({}), Appointment.deleteMany({}), Doctor.deleteMany({}), User.deleteMany({})]);
+    await mongoose.disconnect();
+  });
   const receipt = (owner, amountMinor, status = 'received', currency = 'USD') => Payment.create({
     appointment: new mongoose.Types.ObjectId(), doctor: owner._id, patient: patient._id,
     amountMinor, currency, method: 'bank_transfer', reference: 'SECRET_BANK_REFERENCE',

@@ -7,6 +7,7 @@ const Doctor = require('../../models/Doctor');
 const Appointment = require('../../models/Appointment');
 const MedicalRecord = require('../../models/MedicalRecord');
 const Payment = require('../../models/Payment');
+const Payout = require('../../models/Payout');
 const assertTestDatabase = require('../helpers/testDatabase');
 
 const withMongo = process.env.MONGO_TEST_URI ? describe : describe.skip;
@@ -18,10 +19,10 @@ withMongo('Administrative privacy and operational reporting', () => {
   beforeAll(async () => {
     assertTestDatabase(process.env.MONGO_TEST_URI);
     await mongoose.connect(process.env.MONGO_TEST_URI, { autoIndex: false });
-    await Promise.all([User.createIndexes(), Appointment.createIndexes(), Payment.createIndexes()]);
+    await Promise.all([User.createIndexes(), Appointment.createIndexes(), Payment.createIndexes(), Payout.createIndexes()]);
   });
   beforeEach(async () => {
-    await Promise.all([User.deleteMany({}), Doctor.deleteMany({}), Appointment.deleteMany({}), MedicalRecord.deleteMany({}), Payment.deleteMany({})]);
+    await Promise.all([User.deleteMany({}), Doctor.deleteMany({}), Appointment.deleteMany({}), MedicalRecord.deleteMany({}), Payment.deleteMany({}), Payout.deleteMany({})]);
     const create = (role) => User.create({ name: `QA ${role}`, email: `ops-${role}@example.test`, password: 'QA-password-12345', role, isVerified: true });
     [admin, patient, doctorUser] = await Promise.all(['admin', 'patient', 'doctor'].map(create));
     doctor = await Doctor.create({ user: doctorUser._id, specialty: 'General Practice', fee: 500 });
@@ -117,7 +118,8 @@ withMongo('Administrative privacy and operational reporting', () => {
     expect(detail.body.doctor.appointments).toHaveLength(2);
     await Doctor.deleteOne({ _id: doctor._id });
     const removed = await request(app).get('/api/admin/earnings').set(auth(admin));
-    expect(removed.body.doctors[0]).toMatchObject({ doctorId: String(doctor._id), name: 'Removed doctor', netReceived: 90.25, receivedPayments: 1 });
+    const doctorRow = removed.body.doctors.find((row) => row.doctorId === String(doctor._id)) || removed.body.doctors[0];
+    expect(doctorRow).toMatchObject({ doctorId: String(doctor._id), name: 'Removed doctor', netReceived: 90.25, receivedPayments: 1 });
     const listing = await request(app).get('/api/admin/appointments').set(auth(admin));
     expect(listing.body.count).toBe(2);
     expect(listing.body.appointments[0].doctor._id).toBe(String(doctor._id));
