@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import Sidebar from '../components/Sidebar'
 import Footer from '../components/Footer'
 import { API_BASE, apiFetch } from '../config'
-import { formatMoney } from '../utils/admin'
+import { formatMoney, formatBalances } from '../utils/admin'
 
 const roleColors = {
   patient: 'bg-blue-50 text-blue-700 border-blue-200',
@@ -280,7 +280,7 @@ export default function AdminUsers() {
                 <div className="p-6 flex flex-col gap-6">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
-                      ['Earnings', formatMoney(selectedDoctor.earnings || 0, selectedDoctor.earningsSummary?.currency)],
+                      ['Earnings', formatBalances(selectedDoctor.earningsSummary || { netReceived: selectedDoctor.earnings }, 'netReceived')],
                       ['Appointments', selectedDoctor.totalAppointments || 0],
                       ['Completed', selectedDoctor.completedAppointments || 0],
                       ['Patients', selectedDoctor.totalPatients || 0],

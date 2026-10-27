@@ -10,6 +10,56 @@ const response = (data, ok = true) => ({ ok, json: async () => data })
 beforeEach(() => { apiFetch.mockReset() })
 afterEach(cleanup)
 
+test('mixed currency salary requests require a currency and cannot spend another balance', async () => {
+  const balances = [
+    { currency: 'LKR', receivedAmount: 2500, refundedAmount: 0, netReceived: 2500, totalPaidOut: 500, reservedPayouts: 100, pendingBalance: 1900, hospitalRetained: 2000 },
+    { currency: 'USD', receivedAmount: 75, refundedAmount: 25, netReceived: 50, totalPaidOut: 10, reservedPayouts: 5, pendingBalance: 35, hospitalRetained: 40 },
+  ]
+  const doctor = { _id: 'd1', name: 'Dr. Mixed', fee: 2500,
+    bankDetails: { bankName: 'Synthetic Bank', accountNumber: '0000012345', accountHolderName: 'Synthetic Doctor' } }
+  apiFetch.mockImplementation(async (url, options) => {
+    if (options?.method === 'POST') return response({ message: 'Request captured' }, false)
+    if (url.endsWith('/earnings')) return response({ earnings: { currency: null, netReceived: null, byCurrency: balances }, balances,
+      totalDoctorPayouts: null, hospitalRetained: null, doctors: [{ doctorId: 'd1', name: doctor.name, balances }] })
+    if (url.endsWith('/payouts')) return response({ payouts: [] })
+    return response({ doctors: [doctor] })
+  })
+  const { container } = render(<AdminDoctors />)
+  const revenue = await screen.findByText('Total Hospital Revenue')
+  expect(await within(revenue.parentElement).findByText(/LKR\s*2,500\.00 \/ \$50\.00/)).toBeInTheDocument()
+  expect(within(screen.getByText('Total Paid to Doctors (Salary)').parentElement).getByText(/LKR\s*500\.00 \/ \$10\.00/)).toBeInTheDocument()
+  expect(within(screen.getByText('Hospital Retained Profit').parentElement).getByText(/LKR\s*2,000\.00 \/ \$40\.00/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Prepare Payout/ }))
+  const form = container.querySelector('form')
+  const currency = within(form).getByLabelText('Payout Currency')
+  const amount = within(form).getByRole('spinbutton')
+  expect(currency).toHaveValue('')
+  expect(amount).toHaveValue(null)
+  fireEvent.submit(form)
+  expect(within(form).getByText('Select a currency with an available earnings balance.')).toBeInTheDocument()
+  expect(apiFetch.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(0)
+  fireEvent.change(currency, { target: { value: 'USD' } })
+  expect(within(form).getByText('$35.00')).toBeInTheDocument()
+  fireEvent.change(amount, { target: { value: '36' } })
+  fireEvent.submit(form)
+  expect(within(form).getByText('Payout exceeds the available USD earnings balance.')).toBeInTheDocument()
+  expect(apiFetch.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(0)
+  fireEvent.change(amount, { target: { value: '35' } })
+  fireEvent.submit(form)
+  expect(await screen.findByText('Request captured')).toBeInTheDocument()
+  let calls = apiFetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+  expect(JSON.parse(calls[0][1].body)).toMatchObject({ currency: 'USD', amount: 35 })
+  fireEvent.change(currency, { target: { value: 'LKR' } })
+  expect(amount).toHaveValue(null)
+  fireEvent.click(within(form).getByRole('button', { name: /Use available balance/ }))
+  expect(amount).toHaveValue(1900)
+  fireEvent.submit(form)
+  expect(await screen.findByText('Request captured')).toBeInTheDocument()
+  calls = apiFetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+  expect(JSON.parse(calls[1][1].body)).toMatchObject({ currency: 'LKR', amount: 1900 })
+  expect(screen.queryByText(/2,550\.00/)).not.toBeInTheDocument()
+})
+
 test('earnings, payout history and salary requests use the recorded currency', async () => {
   const doctor = { _id: 'd1', userId: 'u1', name: 'Dr. Historical', email: 'historical@example.test', fee: 2500,
     bankDetails: { bankName: 'Synthetic Bank', accountNumber: '0000012345', accountHolderName: 'Synthetic Doctor' } }

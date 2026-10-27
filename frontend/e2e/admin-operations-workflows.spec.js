@@ -313,3 +313,78 @@ test('admin verifies a registered doctor and deactivates the account with persis
     expect((await doctorPage.request.get(`/api/availability/slots/${doctorId}/${bookingDateKey(getBookingDays(3)[1])}`)).status()).toBe(404)
   } finally { await context.close() }
 })
+
+test('mixed LKR and USD revenue stays separate through salary reservation and cancellation', async ({ page, newContext }) => {
+  const patient = await createPatient(newContext, 'QA Currency Patient')
+  const doctorContext = await newContext()
+  const doctorPage = await doctorContext.newPage()
+  const money = (amount, currency) => new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'en-LK', { style: 'currency', currency }).format(amount)
+  const balance = (data, currency) => data.balances.find(row => row.currency === currency)
+  try {
+    await signIn(page, 'admin@qa.example')
+    await signIn(doctorPage, operationsEmail)
+    const doctorId = await operationsDoctor(patient.page)
+    const beforeHospital = await checkedJson(await page.request.get('/api/admin/earnings'))
+    const beforeDoctor = await checkedJson(await doctorPage.request.get('/api/payments/my'))
+    for (const [index, currency, amount] of [[26, 'LKR', 2500], [27, 'USD', 50]]) {
+      const appointment = await book(patient.page, doctorId, index)
+      const receipt = await checkedJson(await page.request.post(`/api/admin/appointments/${appointment._id}/payment`, {
+        headers: requestHeaders, data: { currency, amount, method: 'bank_transfer', reference: `SYNTHETIC-${currency}-${Date.now()}` },
+      }))
+      expect(receipt.payment).toMatchObject({ currency, amount })
+    }
+    const hospital = await checkedJson(await page.request.get('/api/admin/earnings'))
+    const own = await checkedJson(await doctorPage.request.get('/api/payments/my'))
+    expect(hospital.earnings.netReceived).toBeNull()
+    expect(own.pendingBalance).toBeNull()
+    for (const [currency, amount] of [['LKR', 2500], ['USD', 50]]) {
+      expect(balance(hospital, currency).netReceived).toBeCloseTo((balance(beforeHospital, currency)?.netReceived || 0) + amount, 2)
+      expect(balance(own, currency).netReceived).toBeCloseTo((balance(beforeDoctor, currency)?.netReceived || 0) + amount, 2)
+    }
+    await page.goto('/admin/dashboard')
+    const hospitalCard = page.getByText('Total Hospital Revenue', { exact: true }).locator('..')
+    await expect(hospitalCard).toContainText(money(balance(hospital, 'LKR').netReceived, 'LKR'))
+    await expect(hospitalCard).toContainText('$50.00')
+    await doctorPage.goto('/doctor/dashboard')
+    const earningsCard = doctorPage.getByText('Consultation Earnings', { exact: true }).locator('..')
+    await expect(earningsCard).toContainText(money(balance(own, 'LKR').netReceived, 'LKR'))
+    await expect(earningsCard).toContainText('$50.00')
+    const oversized = await page.request.post('/api/admin/payouts', { headers: requestHeaders,
+      data: { doctorId, currency: 'USD', amount: 50.01, bankDetails: { bankName: 'Sample Bank', accountNumber: '0000012345', accountHolderName: 'Sample Doctor' } },
+    })
+    expect(oversized.status()).toBe(409)
+    await page.goto('/admin/doctors')
+    const row = page.getByRole('row').filter({ hasText: 'QA operations doctor' })
+    await row.getByRole('button', { name: 'Prepare Payout' }).click()
+    const currency = page.getByLabel('Payout Currency')
+    await expect(currency).toHaveValue('')
+    await currency.selectOption('USD')
+    await expect(page.getByRole('spinbutton')).toHaveAttribute('max', '50')
+    await page.getByRole('button', { name: 'Use available balance ($50.00)', exact: true }).click()
+    await expect(page.getByRole('spinbutton')).toHaveValue('50')
+    await currency.selectOption('LKR')
+    await expect(page.getByRole('spinbutton')).toHaveValue('')
+    await expect(page.getByRole('spinbutton')).toHaveAttribute('max', String(balance(own, 'LKR').pendingBalance))
+    await currency.selectOption('USD')
+    await page.getByRole('spinbutton').fill('20')
+    await page.getByPlaceholder('e.g. Chase Bank, Citi').fill('Sample Bank')
+    await page.getByPlaceholder('Bank account number', { exact: true }).fill('0000012345')
+    await page.getByPlaceholder("Doctor's full name", { exact: true }).fill('Sample Doctor')
+    const saved = requestFor(page, '/api/admin/payouts', 'POST')
+    await page.getByRole('button', { name: 'Save Payout Request' }).click()
+    const response = await saved
+    expect(response.status()).toBe(201)
+    const payout = (await response.json()).payout
+    expect(payout).toMatchObject({ currency: 'USD', amount: 20, status: 'pending' })
+    const reserved = await checkedJson(await doctorPage.request.get('/api/payments/my'))
+    expect(balance(reserved, 'LKR')).toEqual(balance(own, 'LKR'))
+    expect(balance(reserved, 'USD')).toMatchObject({ netReceived: 50, reservedPayouts: 20, pendingBalance: 30, totalPaidOut: 0 })
+    await doctorPage.reload()
+    await expect(doctorPage.getByText(`${money(balance(own, 'LKR').pendingBalance, 'LKR')} / $30.00 pending`, { exact: true })).toBeVisible()
+    expect((await page.request.post(`/api/admin/payouts/${payout._id}/cancel`, { headers: requestHeaders })).ok()).toBe(true)
+    await doctorPage.reload()
+    await expect(doctorPage.getByText(`${money(balance(own, 'LKR').pendingBalance, 'LKR')} / $50.00 pending`, { exact: true })).toBeVisible()
+    const released = await checkedJson(await doctorPage.request.get('/api/payments/my'))
+    expect(released.balances).toEqual(own.balances)
+  } finally { await patient.context.close(); await doctorContext.close() }
+})

@@ -91,6 +91,7 @@ describe('Sri Lankan Healthcare Compliance & Localization Unit Tests', () => {
       receivedPayments: 2,
       currency: 'LKR',
       basis: 'recorded_payments',
+      byCurrency: [{ receivedAmount: 7000, refundedAmount: 1000, netReceived: 6000, receivedPayments: 2, currency: 'LKR', basis: 'recorded_payments' }],
     });
   });
 

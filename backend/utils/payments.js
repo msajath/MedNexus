@@ -23,19 +23,32 @@ const serializePayment = (payment) => ({
 });
 
 const summarizePayments = (payments) => {
-  let grossMinor = 0;
-  let refundedMinor = 0;
-  let receivedPayments = 0;
-  let detectedCurrency = null;
+  const currencies = new Map();
   for (const payment of payments) {
     if (!['received', 'refunded'].includes(payment.status)) continue;
-    grossMinor += payment.amountMinor;
-    if (payment.currency) detectedCurrency = payment.currency;
-    if (payment.status === 'refunded') refundedMinor += payment.amountMinor;
-    else receivedPayments += 1;
+    const currency = payment.currency || 'LKR';
+    if (!currencies.has(currency)) currencies.set(currency, { grossMinor: 0, refundedMinor: 0, receivedPayments: 0 });
+    const totals = currencies.get(currency);
+    totals.grossMinor += payment.amountMinor;
+    if (payment.status === 'refunded') totals.refundedMinor += payment.amountMinor;
+    else totals.receivedPayments += 1;
   }
-  return { receivedAmount: grossMinor / 100, refundedAmount: refundedMinor / 100,
-    netReceived: (grossMinor - refundedMinor) / 100, receivedPayments, currency: detectedCurrency || 'LKR', basis: 'recorded_payments' };
+  if (!currencies.size) currencies.set('LKR', { grossMinor: 0, refundedMinor: 0, receivedPayments: 0 });
+  const byCurrency = [...currencies.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([currency, totals]) => ({
+    receivedAmount: totals.grossMinor / 100, refundedAmount: totals.refundedMinor / 100,
+    netReceived: (totals.grossMinor - totals.refundedMinor) / 100,
+    receivedPayments: totals.receivedPayments, currency, basis: 'recorded_payments',
+  }));
+  // A mixed ledger has no meaningful monetary scalar. Retain the old shape for
+  // single-currency clients, while forcing mixed-currency consumers to use rows.
+  return {
+    ...(byCurrency.length === 1 ? byCurrency[0] : {
+      receivedAmount: null, refundedAmount: null, netReceived: null,
+      receivedPayments: byCurrency.reduce((count, summary) => count + summary.receivedPayments, 0),
+      currency: null, basis: 'recorded_payments',
+    }),
+    byCurrency,
+  };
 };
 
 const withAppointmentPayments = async (appointments) => {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Sidebar from '../components/Sidebar'
 import Footer from '../components/Footer'
 import { API_BASE, apiFetch } from '../config'
-import { formatMoney } from '../utils/admin'
+import { currencyBalances, formatMoney, formatBalances } from '../utils/admin'
 import useDashboardRefresh from '../hooks/useDashboardRefresh'
 
 export default function AdminDoctors() {
@@ -14,8 +14,6 @@ export default function AdminDoctors() {
   const [earnings, setEarnings] = useState(null)
   const [payouts, setPayouts] = useState([])
   const confirmedTransferCount = payouts.filter(payout => payout.status === 'completed').length
-  const [totalDoctorPayouts, setTotalDoctorPayouts] = useState(0)
-  const [hospitalRetained, setHospitalRetained] = useState(0)
   const [error, setError] = useState('')
   const [updating, setUpdating] = useState(null)
 
@@ -53,9 +51,8 @@ export default function AdminDoctors() {
       if (!res.ok || !earningsRes.ok || !payoutsRes.ok) throw new Error(data.message || earningsData.message || 'Unable to load doctors and earnings.')
       setDoctors(data.doctors || [])
       setDoctorEarnings(earningsData.doctors || [])
-      setEarnings(earningsData.earnings || null)
-      setTotalDoctorPayouts(earningsData.totalDoctorPayouts || 0)
-      setHospitalRetained(earningsData.hospitalRetained || 0)
+      setEarnings({ ...earningsData.earnings, balances: earningsData.balances,
+        totalPaidOut: earningsData.totalDoctorPayouts, hospitalRetained: earningsData.hospitalRetained })
       setPayouts(payoutsData.payouts || [])
       setError('')
     }).catch(err => {
@@ -146,10 +143,11 @@ export default function AdminDoctors() {
   const openPayoutModal = (doc) => {
     const earningsEntry = doctorEarnings.find(e => e.doctorId === (doc._id || doc.id || doc.doctorId))
     const bank = doc.bankDetails || earningsEntry?.bankDetails || {}
-    const pendingBalance = earningsEntry?.pendingBalance ?? (earningsEntry?.netReceived || 0)
-    setPayoutModalDoctor({ ...doc, pendingBalance, currency: earningsEntry?.currency || doc.currency || 'LKR' })
+    const balances = currencyBalances(earningsEntry || doc)
+    const balance = balances.length === 1 ? balances[0] : null
+    setPayoutModalDoctor({ ...doc, balances, currency: balance?.currency || '' })
     setPayoutForm({
-      amount: pendingBalance > 0 ? String(pendingBalance) : '',
+      amount: balance?.pendingBalance > 0 ? String(balance.pendingBalance) : '',
       bankName: bank.bankName || '',
       accountNumber: bank.accountNumber || '',
       accountHolderName: bank.accountHolderName || doc.name || '',
@@ -163,9 +161,18 @@ export default function AdminDoctors() {
   const handleProcessPayout = async (e) => {
     e.preventDefault()
     if (!payoutModalDoctor) return
+    const balance = payoutModalDoctor.balances.find(item => item.currency === payoutModalDoctor.currency)
+    if (!balance || !Number.isFinite(balance.pendingBalance)) {
+      setPayoutMessage({ type: 'error', text: 'Select a currency with an available earnings balance.' })
+      return
+    }
     const amountNum = Number(payoutForm.amount)
     if (!Number.isFinite(amountNum) || amountNum <= 0) {
       setPayoutMessage({ type: 'error', text: 'Enter a valid positive payout amount.' })
+      return
+    }
+    if (Math.round(amountNum * 100) > Math.round(balance.pendingBalance * 100)) {
+      setPayoutMessage({ type: 'error', text: `Payout exceeds the available ${balance.currency} earnings balance.` })
       return
     }
     if (!payoutForm.bankName.trim() || !payoutForm.accountNumber.trim()) {
@@ -232,6 +239,7 @@ export default function AdminDoctors() {
       d.specialty?.toLowerCase().includes(term) ||
       d.location?.toLowerCase().includes(term)
   })
+  const payoutBalance = payoutModalDoctor?.balances.find(balance => balance.currency === payoutModalDoctor.currency)
 
   return (
     <div className="flex flex-col md:flex-row min-h-screen bg-surface">
@@ -275,20 +283,21 @@ export default function AdminDoctors() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5">
                 <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
                   <span className="text-xs uppercase font-semibold text-navy-muted">Total Hospital Revenue</span>
-                  <p className="text-2xl font-bold text-navy mt-1">{formatMoney(earnings?.netReceived, earnings?.currency)}</p>
+                  <p className="text-2xl font-bold text-navy mt-1">{formatBalances(earnings, 'netReceived')}</p>
                   <p className="text-xs text-navy-muted mt-1">From all completed appointments</p>
                 </div>
                 <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
                   <span className="text-xs uppercase font-semibold text-navy-muted">Total Paid to Doctors (Salary)</span>
-                  <p className="text-2xl font-bold text-primary mt-1">{formatMoney(totalDoctorPayouts, earnings?.currency)}</p>
+                  <p className="text-2xl font-bold text-primary mt-1">{formatBalances(earnings, 'totalPaidOut')}</p>
                   <p className="text-xs text-navy-muted mt-1">Confirmed bank transfers: {confirmedTransferCount}</p>
                 </div>
                 <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
                   <span className="text-xs uppercase font-semibold text-navy-muted">Hospital Retained Profit</span>
-                  <p className="text-2xl font-bold text-green-700 mt-1">{formatMoney(hospitalRetained, earnings?.currency)}</p>
+                  <p className="text-2xl font-bold text-green-700 mt-1">{formatBalances(earnings, 'hospitalRetained')}</p>
                   <p className="text-xs text-navy-muted mt-1">Net after doctor salary disbursements</p>
                 </div>
               </div>
+              <p className="text-xs text-navy-muted mt-3">LKR and USD balances are kept separate. Payouts use earnings in the selected currency.</p>
             </div>
 
             {/* Doctor Earnings Breakdown Table */}
@@ -303,6 +312,7 @@ export default function AdminDoctors() {
                       <th className="p-3 text-left font-semibold">Consultation Charge</th>
                       <th className="p-3 text-left font-semibold">Gross Earned</th>
                       <th className="p-3 text-left font-semibold">Paid Out to Bank</th>
+                      <th className="p-3 text-left font-semibold">Reserved for Payout</th>
                       <th className="p-3 text-left font-semibold">Unpaid Balance</th>
                       <th className="p-3 text-center font-semibold">Bank Payout Portal</th>
                     </tr>
@@ -322,11 +332,12 @@ export default function AdminDoctors() {
                             LKR {feeDisplay}
                             <span className="block text-[11px] text-navy-muted font-normal">Fixed by Admin</span>
                           </td>
-                          <td className="p-3 font-semibold text-navy">{formatMoney(doc.netReceived, doc.currency)}</td>
-                          <td className="p-3 text-primary font-medium">{formatMoney(doc.totalPaidOut || 0, doc.currency)}</td>
+                          <td className="p-3 font-semibold text-navy">{formatBalances(doc, 'netReceived')}</td>
+                          <td className="p-3 text-primary font-medium">{formatBalances(doc, 'totalPaidOut')}</td>
+                          <td className="p-3 text-navy-muted">{formatBalances(doc, 'reservedPayouts')}</td>
                           <td className="p-3">
-                            <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${(doc.pendingBalance || doc.netReceived) > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-600'}`}>
-                              {formatMoney(doc.pendingBalance ?? doc.netReceived ?? 0, doc.currency)}
+                            <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${currencyBalances(doc).some(balance => balance.pendingBalance > 0) ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-600'}`}>
+                              {formatBalances(doc, 'pendingBalance')}
                             </span>
                           </td>
                           <td className="p-3 text-center">
@@ -720,22 +731,36 @@ export default function AdminDoctors() {
                   <div className="text-right">
                     <span className="text-xs text-outline uppercase font-semibold">Available Unpaid Balance</span>
                     <p className="font-bold text-lg text-emerald-700">
-                      {formatMoney(payoutModalDoctor.pendingBalance || 0, payoutModalDoctor.currency)}
+                      {payoutBalance ? formatMoney(payoutBalance.pendingBalance, payoutBalance.currency) : 'Select a currency'}
                     </p>
                   </div>
+                </div>
+
+                <div>
+                  <label htmlFor="payout-currency" className="text-xs font-bold text-navy uppercase block mb-1">Payout Currency</label>
+                  <select id="payout-currency" required value={payoutModalDoctor.currency}
+                    onChange={event => {
+                      setPayoutModalDoctor(previous => ({ ...previous, currency: event.target.value }))
+                      setPayoutForm(previous => ({ ...previous, amount: '' }))
+                      setPayoutMessage({ type: '', text: '' })
+                    }}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl bg-white text-navy">
+                    <option value="">Select a currency</option>
+                    {payoutModalDoctor.balances.map(balance => <option key={balance.currency} value={balance.currency}>{balance.currency}</option>)}
+                  </select>
                 </div>
 
                 {/* Amount to send */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-bold text-navy uppercase">Payout Amount ({payoutModalDoctor.currency})</label>
-                    {payoutModalDoctor.pendingBalance > 0 && (
+                    <label className="text-xs font-bold text-navy uppercase">Payout Amount ({payoutModalDoctor.currency || 'select currency'})</label>
+                    {payoutBalance?.pendingBalance > 0 && (
                       <button
                         type="button"
-                        onClick={() => setPayoutForm({ ...payoutForm, amount: String(payoutModalDoctor.pendingBalance) })}
+                        onClick={() => setPayoutForm({ ...payoutForm, amount: String(payoutBalance.pendingBalance) })}
                         className="text-xs font-bold text-primary hover:underline"
                       >
-                        Use available balance ({formatMoney(payoutModalDoctor.pendingBalance, payoutModalDoctor.currency)})
+                        Use available balance ({formatMoney(payoutBalance.pendingBalance, payoutModalDoctor.currency)})
                       </button>
                     )}
                   </div>
@@ -745,6 +770,7 @@ export default function AdminDoctors() {
                       type="number"
                       step="0.01"
                       min="0.01"
+                      max={payoutBalance?.pendingBalance}
                       required
                       value={payoutForm.amount}
                       onChange={(e) => setPayoutForm({ ...payoutForm, amount: e.target.value })}

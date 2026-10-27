@@ -16,6 +16,56 @@ const moneyCard = () => within(screen.getByText('Consultation Earnings').parentE
 beforeEach(() => { apiFetchJson.mockReset() })
 afterEach(cleanup)
 
+const mixedPaymentSummary = () => {
+  const balances = [
+    { currency: 'LKR', netReceived: 2500, totalPaidOut: 500, reservedPayouts: 100, pendingBalance: 1900 },
+    { currency: 'USD', netReceived: 50, totalPaidOut: 10, reservedPayouts: 5, pendingBalance: 35 },
+  ]
+  return { earnings: { currency: null, netReceived: null, basis: 'recorded_payments', byCurrency: balances },
+    totalPaidOut: null, pendingBalance: null, reservedPayouts: null, balances }
+}
+
+test('doctor earnings, transfers, reservations and available money keep each currency separate', async () => {
+  apiFetchJson.mockImplementation(async url => url.endsWith('/payments/my') ? mixedPaymentSummary() : { appointments: [] })
+  renderPage()
+  expect(await moneyCard().findByText(/LKR\s*2,500\.00 \/ \$50\.00/)).toBeInTheDocument()
+  expect(within(screen.getByText('Transferred to Bank').parentElement).getByText(/LKR\s*500\.00 \/ \$10\.00/)).toBeInTheDocument()
+  expect(screen.getByText(/LKR\s*1,900\.00 \/ \$35\.00 pending/)).toBeInTheDocument()
+  expect(screen.getByText(/LKR\s*100\.00 \/ \$5\.00/)).toBeInTheDocument()
+  expect(screen.queryByText(/2,550\.00/)).not.toBeInTheDocument()
+})
+
+test('a payout-only USD balance stays readable without adding the empty receipt summary LKR default', async () => {
+  const empty = { currency: 'LKR', receivedAmount: 0, refundedAmount: 0, netReceived: 0, receivedPayments: 0, basis: 'recorded_payments' }
+  apiFetchJson.mockImplementation(async url => url.endsWith('/payments/my') ? {
+    earnings: { ...empty, byCurrency: [empty] },
+    balances: [{ ...empty, currency: 'USD', totalPaidOut: 10, reservedPayouts: 5, pendingBalance: 0 }],
+  } : { appointments: [] })
+  renderPage()
+  expect(await moneyCard().findByText('$0.00')).toBeInTheDocument()
+  expect(moneyCard().queryByText(/LKR/)).not.toBeInTheDocument()
+  expect(within(screen.getByText('Transferred to Bank').parentElement).getByText('$10.00')).toBeInTheDocument()
+  expect(screen.getByText('$0.00 pending')).toBeInTheDocument()
+  expect(within(screen.getByText('Reserved for payout:').parentElement).getByText('$5.00')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test.each([
+  ['missing payout balances', data => { delete data.balances }],
+  ['duplicate currencies', data => { data.balances = [data.balances[0], data.balances[0]] }],
+  ['missing settlement currency', data => { data.balances = [data.balances[0]] }],
+  ['unsupported currency', data => { data.balances[0].currency = 'INVALID' }],
+  ['nonnumeric balance', data => { data.balances[0].pendingBalance = '1900' }],
+])('malformed mixed responses fail closed after %s', async (_, corrupt) => {
+  const data = mixedPaymentSummary()
+  corrupt(data)
+  apiFetchJson.mockImplementation(async url => url.endsWith('/payments/my') ? data : { appointments: [] })
+  renderPage()
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(moneyCard().getByText('—')).toBeInTheDocument()
+  expect(screen.queryByText(/2,500\.00|\$50\.00/)).not.toBeInTheDocument()
+})
+
 test('bank and pending balances preserve USD while individual LKR payouts retain their currency', async () => {
   apiFetchJson.mockImplementation(async url => url.endsWith('/payments/my') ? {
     earnings: earnings(75), totalPaidOut: 10, pendingBalance: 65,

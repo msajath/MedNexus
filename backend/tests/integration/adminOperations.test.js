@@ -89,7 +89,8 @@ withMongo('Administrative privacy and operational reporting', () => {
     const stats = await request(app).get('/api/admin/stats').set(auth(admin));
     expect(stats.status).toBe(200);
     expect(stats.body.appointmentSummary).toEqual(expected);
-    expect(stats.body.earnings).toEqual({ receivedAmount: 0, refundedAmount: 0, netReceived: 0, receivedPayments: 0, currency: 'LKR', basis: 'recorded_payments' });
+    const empty = { receivedAmount: 0, refundedAmount: 0, netReceived: 0, receivedPayments: 0, currency: 'LKR', basis: 'recorded_payments' };
+    expect(stats.body.earnings).toEqual({ ...empty, byCurrency: [empty] });
     const listing = await request(app).get('/api/admin/appointments').set(auth(admin));
     expect(listing.body.appointmentSummary).toEqual(expected);
     expect(listing.text).not.toContain(String(hidden._id));

@@ -7,7 +7,7 @@ import Footer from '../components/Footer'
 import { getLocalDateString } from '../utils/date'
 import { API_BASE, apiFetchJson } from '../config'
 import useDashboardRefresh from '../hooks/useDashboardRefresh'
-import { formatMoney } from '../utils/admin'
+import { currencyBalances, formatMoney, formatBalances } from '../utils/admin'
 
 export default function DoctorDashboard() {
   const { user } = useAuth()
@@ -39,8 +39,26 @@ export default function DoctorDashboard() {
         apiFetchJson(`${API_BASE}/api/appointments/my`),
         apiFetchJson(`${API_BASE}/api/payments/my`),
       ]).then(([data, paymentData]) => {
-      if (!Array.isArray(data?.appointments) || paymentData?.earnings?.basis !== 'recorded_payments'
-        || !Number.isFinite(paymentData.earnings.netReceived)) throw new Error('Incomplete dashboard response')
+      const earnings = paymentData?.earnings
+      const earnedBalances = currencyBalances(earnings)
+      const balanceSummary = { ...earnings, ...paymentData }
+      const payoutBalances = currencyBalances(balanceSummary)
+      const emptyReceipts = earnings?.receivedAmount === 0 && earnings?.refundedAmount === 0
+        && earnings?.netReceived === 0 && earnings?.receivedPayments === 0
+      const receiptBalances = emptyReceipts ? [] : earnedBalances
+      const validBalances = balances => balances.length > 0
+        && new Set(balances.map(balance => balance.currency)).size === balances.length
+        && balances.every(balance => ['LKR', 'USD'].includes(balance.currency) && Number.isFinite(balance.netReceived))
+      if (!Array.isArray(data?.appointments) || earnings?.basis !== 'recorded_payments'
+        || !validBalances(earnedBalances) || !validBalances(payoutBalances)
+        || (earnedBalances.length > 1 && !Array.isArray(paymentData.balances))
+        || receiptBalances.some(earned => !payoutBalances.some(balance => balance.currency === earned.currency
+          && balance.netReceived === earned.netReceived))
+        || payoutBalances.some(balance => balance.netReceived !== (receiptBalances.find(earned => earned.currency === balance.currency)?.netReceived ?? 0)
+          || !Number.isFinite(balance.totalPaidOut)
+          || !Number.isFinite(balance.pendingBalance) || !Number.isFinite(balance.reservedPayouts))) {
+        throw new Error('Incomplete dashboard response')
+      }
       const appts = data.appointments
       const today = getLocalDateString()
       const todayList = appts.filter((appointment) => appointment.date === today)
@@ -52,14 +70,10 @@ export default function DoctorDashboard() {
         todayCount: todayList.length,
         patientCount: patientIds.size,
         pendingCount: pending,
-        totalEarnings: formatMoney(paymentData.earnings.netReceived, paymentData.earnings.currency),
+        totalEarnings: formatBalances({ balances: payoutBalances }, 'netReceived'),
       })
       setPayouts(paymentData.payouts || [])
-      setPayoutSummary({
-        totalPaidOut: paymentData.totalPaidOut || 0,
-        pendingBalance: paymentData.pendingBalance ?? (paymentData.earnings.netReceived || 0),
-        currency: paymentData.earnings.currency || 'LKR',
-      })
+      setPayoutSummary({ balances: payoutBalances })
       setError('')
     }).catch(() => {
       setError('We couldn’t load your dashboard. Please try again.')
@@ -90,7 +104,7 @@ export default function DoctorDashboard() {
           <StatCard icon="calendar_today" value={loading || error ? '—' : stats.todayCount.toString()} label="Today's Appointments" color="var(--color-primary)" />
           <StatCard icon="people" value={loading || error ? '—' : stats.patientCount.toString()} label="Total Patients" color="var(--color-success)" />
           <StatCard icon="payments" value={loading || error ? '—' : stats.totalEarnings} label="Consultation Earnings" color="#8b5cf6" />
-          <StatCard icon="account_balance" value={loading || error ? '—' : formatMoney(payoutSummary.totalPaidOut, payoutSummary.currency)} label="Transferred to Bank" color="#059669" />
+          <StatCard icon="account_balance" value={loading || error ? '—' : formatBalances(payoutSummary, 'totalPaidOut')} label="Transferred to Bank" color="#059669" />
         </div>
 
         {!loading && !error && (
@@ -99,9 +113,12 @@ export default function DoctorDashboard() {
               <span className="material-icons-outlined text-[18px] text-purple-700">lock</span>
               <span><strong>Earnings Confidentiality:</strong> Your earnings are visible only to you and hospital administrators. Completed appointments auto-credit your income.</span>
             </div>
-            <div className="shrink-0 flex items-center gap-2 font-semibold">
-              <span className="text-navy-muted">Available for payout:</span>
-              <span className="text-sm font-bold text-purple-800">{formatMoney(payoutSummary.pendingBalance, payoutSummary.currency)} pending</span>
+            <div className="shrink-0 flex flex-col gap-2 font-semibold">
+              <div><span className="text-navy-muted">Available for payout: </span>
+                <span className="text-sm font-bold text-purple-800">{formatBalances(payoutSummary, 'pendingBalance')} pending</span></div>
+              <div><span className="text-navy-muted">Reserved for payout: </span>
+                <span>{formatBalances(payoutSummary, 'reservedPayouts')}</span></div>
+              <span className="text-navy-muted">LKR and USD balances are kept separate.</span>
             </div>
           </div>
         )}

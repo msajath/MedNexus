@@ -7,12 +7,13 @@ const validateObjectId = require('../middleware/validateObjectId');
 const errorHandler = require('../middleware/errorHandler');
 const { body, text, check } = require('../middleware/validateInput');
 const { summarizePayments } = require('../utils/payments');
-const { toMinor, summarizePayouts, serializePayout } = require('../utils/payouts');
+const { toMinor, summarizePayouts, summarizeBalances, serializePayout } = require('../utils/payouts');
 const router = express.Router();
 
 // Mounted after admin authorization. Saving a request never claims a bank transfer.
 router.post('/payouts', validateObjectId('doctorId', { source: 'body' }), [
   body('amount').custom(value => toMinor(value) !== null),
+  body('currency').optional().isString().bail().isIn(['LKR', 'USD']),
   ...['bankName', 'accountNumber', 'accountHolderName'].map(field => body(`bankDetails.${field}`).isString().bail().trim().isLength({ min: 1, max: 120 }).bail().not().matches(/[\u0000-\u001f\u007f]/)),
   text('reference', 120), text('notes', 500),
 ], check, async (req, res) => {
@@ -21,12 +22,16 @@ router.post('/payouts', validateObjectId('doctorId', { source: 'body' }), [
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
     const [payments, payouts] = await Promise.all([Payment.find({ doctor: doctor._id }), Payout.find({ doctor: doctor._id })]);
     const earnings = summarizePayments(payments);
-    const { totalPaidOut, reservedPayouts } = summarizePayouts(payouts);
+    if (!req.body.currency && !earnings.currency) {
+      return res.status(400).json({ success: false, message: 'Choose a currency for this payout' });
+    }
+    const currency = req.body.currency || earnings.currency;
+    const balance = summarizeBalances(payments, payouts).find(row => row.currency === currency);
     const amountMinor = toMinor(req.body.amount);
-    const availableMinor = Math.round((earnings.netReceived - totalPaidOut - reservedPayouts) * 100);
+    const availableMinor = Math.round((balance?.pendingBalance || 0) * 100);
     if (amountMinor > availableMinor) return res.status(409).json({ success: false, message: 'Payout exceeds the available earnings balance' });
     const payout = await Payout.create({
-      doctor: doctor._id, doctorUser: doctor.user, amount: amountMinor / 100, currency: req.body.currency || earnings.currency || 'LKR',
+      doctor: doctor._id, doctorUser: doctor.user, amount: amountMinor / 100, currency,
       bankDetails: {
         bankName: req.body.bankDetails.bankName, accountNumber: req.body.bankDetails.accountNumber,
         accountHolderName: req.body.bankDetails.accountHolderName,

@@ -15,6 +15,8 @@ jest.mock('../../models/Availability');
 jest.mock('../../models/MedicalRecord');
 jest.mock('../../models/Message');
 jest.mock('../../models/ContactMessage');
+jest.mock('../../models/Payment');
+jest.mock('../../models/Payout');
 
 const User = require('../../models/User');
 const Doctor = require('../../models/Doctor');
@@ -22,6 +24,8 @@ const Appointment = require('../../models/Appointment');
 const Availability = require('../../models/Availability');
 const MedicalRecord = require('../../models/MedicalRecord');
 const Message = require('../../models/Message');
+const Payment = require('../../models/Payment');
+const Payout = require('../../models/Payout');
 const adminRoutes = require('../../routes/adminRoutes');
 
 const app = express();
@@ -30,6 +34,19 @@ app.use('/api/admin', adminRoutes);
 
 describe('Admin Routes', () => {
   beforeEach(() => jest.clearAllMocks());
+
+  it('keeps a removed doctor USD-only payout history without exposing mislabeled legacy LKR totals', async () => {
+    const doctorId = '507f191e810c19729de860ea';
+    Doctor.find.mockReturnValue({ populate: async () => [] });
+    Appointment.find.mockReturnValue({ select: async () => [] });
+    Payment.find.mockResolvedValue([]);
+    Payout.find.mockReturnValue({ sort: async () => [{ doctor: doctorId, currency: 'USD', amount: 75.05, status: 'completed', providerTransferId: 'synthetic-transfer', providerConfirmedAt: new Date() }] });
+    const response = await request(app).get('/api/admin/earnings');
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ earnings: { currency: 'LKR', netReceived: 0 }, totalDoctorPayouts: null, hospitalRetained: null });
+    expect(response.body.balances).toEqual([expect.objectContaining({ currency: 'USD', netReceived: 0, totalPaidOut: 75.05, hospitalRetained: -75.05 })]);
+    expect(response.body.doctors).toEqual([expect.objectContaining({ doctorId, name: 'Removed doctor', totalPaidOut: null, reservedPayouts: null, pendingBalance: null, balances: response.body.balances })]);
+  });
 
   it.each(['!@'.repeat(10000), '!@!.' + '!.'.repeat(10000)])('rejects oversized email input before the fallback regex or database lookup (%#)', async email => {
     const response = await request(app).post('/api/admin/doctors').send({ name: 'Synthetic doctor', email });

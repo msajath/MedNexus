@@ -31,9 +31,9 @@ withMongo('Doctors can read only their own recorded-payment totals', () => {
     ]);
   });
   afterAll(async () => mongoose.disconnect());
-  const receipt = (owner, amountMinor, status = 'received') => Payment.create({
+  const receipt = (owner, amountMinor, status = 'received', currency = 'USD') => Payment.create({
     appointment: new mongoose.Types.ObjectId(), doctor: owner._id, patient: patient._id,
-    amountMinor, currency: 'USD', method: 'bank_transfer', reference: 'SECRET_BANK_REFERENCE',
+    amountMinor, currency, method: 'bank_transfer', reference: 'SECRET_BANK_REFERENCE',
     status, receivedAt: new Date(), recordedAt: new Date(), recordedBy: admin._id,
     ...(status === 'refunded' ? { refundedAt: new Date(), refundedBy: admin._id, refundReason: 'SECRET_REFUND_REASON' } : {}),
   });
@@ -63,11 +63,25 @@ withMongo('Doctors can read only their own recorded-payment totals', () => {
     expect((await Appointment.findById(active._id)).feeAtBooking).toBe(50);
     expect((await Appointment.findById(paid._id)).feeAtBooking).toBeUndefined();
     const hospital = await request(app).get('/api/admin/earnings').set(auth(admin));
-    expect(hospital.body.earnings.netReceived).toBe(157);
-    expect(hospital.body.doctors.find(row => row.doctorId === String(doctor._id)).netReceived).toBe(117);
+    expect(hospital.body.earnings.netReceived).toBeNull();
+    expect(hospital.body.balances).toEqual([
+      expect.objectContaining({ currency: 'LKR', netReceived: 140 }),
+      expect.objectContaining({ currency: 'USD', netReceived: 17 }),
+    ]);
+    expect(hospital.body.doctors.find(row => row.doctorId === String(doctor._id)).balances).toEqual([
+      expect.objectContaining({ currency: 'LKR', netReceived: 100 }),
+      expect.objectContaining({ currency: 'USD', netReceived: 17 }),
+    ]);
     expect(hospital.body.doctors.find(row => row.doctorId === String(otherDoctor._id)).netReceived).toBe(40);
-    expect((await request(app).get('/api/payments/my').set(auth(doctorUser))).body.earnings.netReceived).toBe(117);
-    expect((await request(app).get('/api/admin/stats').set(auth(admin))).body.earnings.netReceived).toBe(157);
+    const own = (await request(app).get('/api/payments/my').set(auth(doctorUser))).body;
+    expect(own.earnings.netReceived).toBeNull();
+    expect(own.balances).toEqual([
+      expect.objectContaining({ currency: 'LKR', netReceived: 100 }),
+      expect.objectContaining({ currency: 'USD', netReceived: 17 }),
+    ]);
+    const stats = (await request(app).get('/api/admin/stats').set(auth(admin))).body;
+    expect(stats.earnings.netReceived).toBeNull();
+    expect(stats.earnings.byCurrency).toEqual(hospital.body.earnings.byCurrency);
   });
 
   test('own summary includes received money and refunds while excluding other doctors and all receipt details', async () => {
@@ -88,7 +102,8 @@ withMongo('Doctors can read only their own recorded-payment totals', () => {
     await receipt(otherDoctor, 90000);
     const result = await request(app).get('/api/payments/my').set(auth(doctorUser));
     expect(result.status).toBe(200);
-    expect(result.body.earnings).toEqual({ receivedAmount: 0, refundedAmount: 0, netReceived: 0, receivedPayments: 0, currency: 'LKR', basis: 'recorded_payments' });
+    const empty = { receivedAmount: 0, refundedAmount: 0, netReceived: 0, receivedPayments: 0, currency: 'LKR', basis: 'recorded_payments' };
+    expect(result.body.earnings).toEqual({ ...empty, byCurrency: [empty] });
   });
 
   test('anonymous, patient and admin callers cannot use a doctor-only payment summary', async () => {
@@ -166,5 +181,129 @@ withMongo('Doctors can read only their own recorded-payment totals', () => {
     expect((await request(app).post(`/api/admin/payouts/${payout._id}/cancel`).set(auth(admin))).status).toBe(200);
     const released = (await request(app).get('/api/payments/my').set(auth(doctorUser))).body;
     expect(released).toMatchObject({ totalPaidOut: 0, reservedPayouts: 0, pendingBalance: 200 });
+  });
+
+  test('mixed-currency reports isolate refunds, confirmed transfers and reservations without changing stored records', async () => {
+    await Promise.all([
+      receipt(doctor, 250010, 'received', 'LKR'), receipt(doctor, 10005, 'refunded', 'LKR'),
+      receipt(doctor, 5025), receipt(doctor, 1010, 'refunded'), receipt(otherDoctor, 99900),
+    ]);
+    const bankDetails = { bankName: 'Sample Bank', accountNumber: '0000012345', accountHolderName: 'Sample Doctor' };
+    const payout = (currency, amount, status, extra = {}) => Payout.create({
+      doctor: doctor._id, doctorUser: doctorUser._id, processedBy: admin._id, bankDetails, currency, amount, status, ...extra,
+    });
+    await payout('LKR', 100.05, 'completed', { providerTransferId: 'synthetic-lkr-transfer', providerConfirmedAt: new Date() });
+    await payout('USD', 10.05, 'completed', { providerTransferId: 'synthetic-usd-transfer', providerConfirmedAt: new Date() });
+    await payout('USD', 4.1, 'completed');
+    await payout('USD', 6.1, 'pending');
+    await payout('LKR', 9999, 'failed');
+    await payout('USD', 8888, 'cancelled');
+    const paymentsBefore = await Payment.find().sort({ _id: 1 }).lean();
+    const payoutsBefore = await Payout.find().sort({ _id: 1 }).lean();
+    const own = await request(app).get(`/api/payments/my?doctorId=${otherDoctor._id}`).set(auth(doctorUser));
+    expect(own.status).toBe(200);
+    expect(own.body).toMatchObject({ grossEarned: null, totalPaidOut: null, reservedPayouts: null, pendingBalance: null,
+      earnings: { receivedAmount: null, refundedAmount: null, netReceived: null, currency: null, receivedPayments: 2 } });
+    expect(own.body.balances).toEqual([
+      expect.objectContaining({ currency: 'LKR', receivedAmount: 2600.15, refundedAmount: 100.05, netReceived: 2500.1,
+        totalPaidOut: 100.05, reservedPayouts: 0, pendingBalance: 2400.05, hospitalRetained: 2400.05 }),
+      expect.objectContaining({ currency: 'USD', receivedAmount: 60.35, refundedAmount: 10.1, netReceived: 50.25,
+        totalPaidOut: 10.05, reservedPayouts: 10.2, pendingBalance: 30, hospitalRetained: 40.2 }),
+    ]);
+    expect(own.text).not.toMatch(/SECRET_|0000012345|patientId|recordedBy|refundReason/);
+    const hospital = await request(app).get('/api/admin/earnings').set(auth(admin));
+    expect(hospital.status).toBe(200);
+    expect(hospital.body).toMatchObject({ totalDoctorPayouts: null, hospitalRetained: null });
+    expect(hospital.body.balances).toEqual([
+      expect.objectContaining({ currency: 'LKR', netReceived: 2500.1, totalPaidOut: 100.05, hospitalRetained: 2400.05 }),
+      expect.objectContaining({ currency: 'USD', netReceived: 1049.25, totalPaidOut: 10.05, hospitalRetained: 1039.2 }),
+    ]);
+    expect(hospital.body.doctors.find(row => row.doctorId === String(doctor._id)).balances).toEqual(own.body.balances);
+    const history = await request(app).get(`/api/admin/payments?doctorId=${doctor._id}`).set(auth(admin));
+    expect(history.body.earnings.byCurrency).toEqual(own.body.earnings.byCurrency);
+    const detail = await request(app).get(`/api/admin/doctors/${doctorUser._id}`).set(auth(admin));
+    expect(detail.body.doctor.earnings).toBeNull();
+    expect(detail.body.doctor.earningsSummary.byCurrency).toEqual(own.body.earnings.byCurrency);
+    const stats = await request(app).get('/api/admin/stats').set(auth(admin));
+    expect(stats.body.earnings.netReceived).toBeNull();
+    expect(stats.body.stats.revenue).toContain(new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR' }).format(2500.1));
+    expect(stats.body.stats.revenue).toContain('$1,049.25');
+    expect(await Payment.find().sort({ _id: 1 }).lean()).toEqual(paymentsBefore);
+    expect(await Payout.find().sort({ _id: 1 }).lean()).toEqual(payoutsBefore);
+  });
+
+  test('payouts require a currency for mixed earnings and cannot borrow or reserve another currency', async () => {
+    await receipt(doctor, 250000, 'received', 'LKR');
+    const payload = { doctorId: doctor._id, amount: 50, bankDetails: { bankName: 'Sample Bank', accountNumber: '0000012345', accountHolderName: 'Sample Doctor' } };
+    const save = body => request(app).post('/api/admin/payouts').set(auth(admin)).send(body);
+    expect((await save({ ...payload, currency: 'USD', amount: 1 })).status).toBe(409);
+    await receipt(doctor, 5000);
+    const paymentsBefore = await Payment.find().sort({ _id: 1 }).lean();
+    expect((await save(payload)).status).toBe(400);
+    for (const currency of ['EUR', ['USD'], null, 'usd']) expect((await save({ ...payload, currency })).status).toBe(400);
+    expect((await save({ ...payload, currency: 'USD', amount: 50.01 })).status).toBe(409);
+    expect((await save({ ...payload, currency: 'LKR', amount: 2500.01 })).status).toBe(409);
+    expect(await Payout.countDocuments()).toBe(0);
+    const usd = await save({ ...payload, currency: 'USD' });
+    expect(usd.status).toBe(201);
+    expect(usd.body.payout).toMatchObject({ currency: 'USD', amount: 50, status: 'pending' });
+    let balances = (await request(app).get('/api/payments/my').set(auth(doctorUser))).body.balances;
+    expect(balances).toEqual([
+      expect.objectContaining({ currency: 'LKR', pendingBalance: 2500, reservedPayouts: 0 }),
+      expect.objectContaining({ currency: 'USD', pendingBalance: 0, reservedPayouts: 50 }),
+    ]);
+    const history = await request(app).get(`/api/admin/payouts?doctorId=${doctor._id}`).set(auth(admin));
+    expect(history.body.byCurrency).toEqual([{ currency: 'USD', totalPaidOut: 0, reservedPayouts: 50 }]);
+    expect((await request(app).post(`/api/admin/payouts/${usd.body.payout._id}/cancel`).set(auth(admin))).status).toBe(200);
+    const lkr = await save({ ...payload, currency: 'LKR', amount: 2500 });
+    expect(lkr.status).toBe(201);
+    balances = (await request(app).get('/api/payments/my').set(auth(doctorUser))).body.balances;
+    expect(balances).toEqual([
+      expect.objectContaining({ currency: 'LKR', pendingBalance: 0, reservedPayouts: 2500 }),
+      expect.objectContaining({ currency: 'USD', pendingBalance: 50, reservedPayouts: 0 }),
+    ]);
+    expect(await Payment.find().sort({ _id: 1 }).lean()).toEqual(paymentsBefore);
+  });
+
+  test('a USD refund leaves LKR earnings intact and an unfunded currency cannot request a payout', async () => {
+    const usd = await receipt(doctor, 5000);
+    await receipt(doctor, 250000, 'received', 'LKR');
+    const refund = await request(app).post(`/api/admin/payments/${usd._id}/refund`).set(auth(admin)).send({ reason: 'Synthetic USD refund' });
+    expect(refund.status).toBe(200);
+    expect(refund.body.payment.currency).toBe('USD');
+    const balances = (await request(app).get('/api/payments/my').set(auth(doctorUser))).body.balances;
+    expect(balances).toEqual([
+      expect.objectContaining({ currency: 'LKR', netReceived: 2500, pendingBalance: 2500 }),
+      expect.objectContaining({ currency: 'USD', receivedAmount: 50, refundedAmount: 50, netReceived: 0, pendingBalance: 0 }),
+    ]);
+    const result = await request(app).post('/api/admin/payouts').set(auth(admin)).send({
+      doctorId: doctor._id, currency: 'USD', amount: 1,
+      bankDetails: { bankName: 'Sample Bank', accountNumber: '0000012345', accountHolderName: 'Sample Doctor' },
+    });
+    expect(result.status).toBe(409);
+    expect(await Payout.countDocuments()).toBe(0);
+  });
+
+  test('payout-only USD history retains its currency and removed-doctor attribution without an LKR settlement scalar', async () => {
+    await Payout.create({ doctor: doctor._id, doctorUser: doctorUser._id, processedBy: admin._id,
+      currency: 'USD', amount: 10, status: 'completed', providerTransferId: 'synthetic-history', providerConfirmedAt: new Date(),
+      bankDetails: { bankName: 'Sample Bank', accountNumber: '0000012345', accountHolderName: 'Sample Doctor' },
+    });
+    const own = await request(app).get('/api/payments/my').set(auth(doctorUser));
+    expect(own.status).toBe(200);
+    expect(own.body).toMatchObject({ totalPaidOut: null, reservedPayouts: null, pendingBalance: null });
+    expect(own.body.balances).toEqual([
+      expect.objectContaining({ currency: 'USD', netReceived: 0, totalPaidOut: 10, reservedPayouts: 0, pendingBalance: 0, hospitalRetained: -10 }),
+    ]);
+    await Doctor.deleteOne({ _id: doctor._id });
+    const hospital = await request(app).get('/api/admin/earnings').set(auth(admin));
+    expect(hospital.status).toBe(200);
+    expect(hospital.body).toMatchObject({ totalDoctorPayouts: null, hospitalRetained: null });
+    expect(hospital.body.balances).toEqual(own.body.balances);
+    expect(hospital.body.doctors.find(row => row.doctorId === String(doctor._id))).toMatchObject({
+      name: 'Removed doctor', isActive: false, totalPaidOut: null, reservedPayouts: null, pendingBalance: null, balances: own.body.balances,
+    });
+    expect(await Payment.countDocuments()).toBe(0);
+    expect(await Payout.countDocuments()).toBe(1);
   });
 });

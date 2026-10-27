@@ -16,7 +16,7 @@ const validateObjectId = require('../middleware/validateObjectId');
 const { isValidDate } = require('../utils/slots');
 const { adminAppointmentFilter, adminAppointmentSelection, serializeAdminAppointment, summarizeAppointments } = require('../utils/adminAppointments');
 const { summarizePayments, withAppointmentPayments } = require('../utils/payments');
-const { summarizePayouts, maskBank } = require('../utils/payouts');
+const { summarizeBalances, maskBank } = require('../utils/payouts');
 
 const router = express.Router();
 
@@ -55,9 +55,9 @@ router.get('/stats', async (req, res) => {
         totalAppointments: totalAppointments.toLocaleString(),
         monthlyAppointments: monthlyAppointments.toLocaleString(),
         pendingApprovals: pendingApprovals.toString(),
-        revenue: new Intl.NumberFormat(earnings.currency === 'USD' ? 'en-US' : 'en-LK', {
-          style: 'currency', currency: earnings.currency,
-        }).format(earnings.netReceived),
+        revenue: earnings.byCurrency.map(summary => new Intl.NumberFormat(summary.currency === 'USD' ? 'en-US' : 'en-LK', {
+          style: 'currency', currency: summary.currency,
+        }).format(summary.netReceived)).join(' / '),
       },
       appointmentSummary,
       earnings,
@@ -101,31 +101,34 @@ router.get('/earnings', async (req, res) => {
     }
     for (const payout of payouts) {
       const key = String(payout.doctor);
-      if (rows.has(key)) rows.get(key).payoutRecords.push(payout);
+      if (!rows.has(key)) rows.set(key, rowFor(key));
+      rows.get(key).payoutRecords.push(payout);
     }
     const result = [...rows.values()].map(({ payments: receipts, payoutRecords, ...row }) => {
       const summary = summarizePayments(receipts);
-      const { totalPaidOut, reservedPayouts } = summarizePayouts(payoutRecords);
-      const grossEarned = summary.netReceived;
-      const pendingBalance = Math.max(0, grossEarned - totalPaidOut - reservedPayouts);
+      const balances = summarizeBalances(receipts, payoutRecords);
+      const singleBalance = balances.length === 1 && balances[0].currency === summary.currency ? balances[0] : null;
       return {
         ...row,
         ...summary,
-        totalPaidOut: Math.round(totalPaidOut * 100) / 100,
-        reservedPayouts,
-        pendingBalance: Math.round(pendingBalance * 100) / 100,
+        balances,
+        totalPaidOut: singleBalance?.totalPaidOut ?? null,
+        reservedPayouts: singleBalance?.reservedPayouts ?? null,
+        pendingBalance: singleBalance?.pendingBalance ?? null,
       };
     });
-    result.sort((a, b) => b.netReceived - a.netReceived || a.name.localeCompare(b.name));
-    const totalDoctorPayouts = summarizePayouts(payouts).totalPaidOut;
+    // Comparing amounts in different currencies would imply an exchange rate.
+    result.sort((a, b) => a.name.localeCompare(b.name) || a.doctorId.localeCompare(b.doctorId));
     const earnings = summarizePayments(payments);
-    const hospitalRetained = Math.round((earnings.netReceived - totalDoctorPayouts) * 100) / 100;
+    const balances = summarizeBalances(payments, payouts);
+    const singleBalance = balances.length === 1 && balances[0].currency === earnings.currency ? balances[0] : null;
 
     res.json({
       success: true,
       earnings,
-      totalDoctorPayouts: Math.round(totalDoctorPayouts * 100) / 100,
-      hospitalRetained,
+      balances,
+      totalDoctorPayouts: singleBalance?.totalPaidOut ?? null,
+      hospitalRetained: singleBalance?.hospitalRetained ?? null,
       doctors: result,
       payoutsCount: payouts.length,
     });

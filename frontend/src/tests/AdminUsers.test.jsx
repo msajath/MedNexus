@@ -11,6 +11,19 @@ const doctor = { _id: 'doctor-user', name: 'Dr. Pending', email: 'pending@exampl
 beforeEach(() => { apiFetch.mockReset() })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
+test('doctor account earnings show both historical USD and current LKR balances', async () => {
+  apiFetch.mockResolvedValueOnce(response({ users: [doctor] })).mockResolvedValueOnce(response({ doctor: {
+    ...doctor, earnings: null, earningsSummary: { currency: null, netReceived: null, byCurrency: [
+      { currency: 'LKR', netReceived: 2500 }, { currency: 'USD', netReceived: 50 },
+    ] }, appointments: [], patients: [],
+  } }))
+  render(<AdminUsers />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Dr. Pending' }))
+  const label = await screen.findByText('Earnings')
+  expect(within(label.parentElement).getByText(/LKR\s*2,500\.00 \/ \$50\.00/)).toBeInTheDocument()
+  expect(screen.queryByText(/2,550\.00/)).not.toBeInTheDocument()
+})
+
 test('doctor account details preserve the currency of historical earnings', async () => {
   apiFetch.mockResolvedValueOnce(response({ users: [doctor] })).mockResolvedValueOnce(response({
     doctor: { ...doctor, earnings: 75, earningsSummary: { netReceived: 75, currency: 'USD' }, appointments: [], patients: [] },

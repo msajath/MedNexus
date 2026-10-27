@@ -155,7 +155,8 @@ withMongo('Audited manual payment receipts', () => {
   test('booking completion or fee snapshots never fabricate a received payment', async () => {
     await Appointment.updateOne({ _id: booking._id }, { status: 'completed', feeAtBooking: 500 });
     const stats = await request(app).get('/api/admin/stats').set(auth(admin));
-    expect(stats.body.earnings).toEqual({ receivedAmount: 0, refundedAmount: 0, netReceived: 0, receivedPayments: 0, currency: 'LKR', basis: 'recorded_payments' });
+    const empty = { receivedAmount: 0, refundedAmount: 0, netReceived: 0, receivedPayments: 0, currency: 'LKR', basis: 'recorded_payments' };
+    expect(stats.body.earnings).toEqual({ ...empty, byCurrency: [empty] });
     const listing = await request(app).get('/api/admin/appointments').set(auth(admin));
     expect(listing.body.appointments[0]).toMatchObject({ paymentStatus: 'unpaid', payment: null });
     expect((await receive()).status).toBe(201);

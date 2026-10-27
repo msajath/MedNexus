@@ -5,7 +5,7 @@ const Payout = require('../models/Payout');
 const { protect, authorize } = require('../middleware/auth');
 const errorHandler = require('../middleware/errorHandler');
 const { summarizePayments } = require('../utils/payments');
-const { summarizePayouts, serializePayout, maskBank } = require('../utils/payouts');
+const { summarizeBalances, serializePayout, maskBank } = require('../utils/payouts');
 
 const router = express.Router();
 
@@ -21,16 +21,17 @@ router.get('/my', protect, authorize('doctor'), async (req, res) => {
     ]);
 
     const earnings = summarizePayments(payments);
-    const { totalPaidOut, reservedPayouts } = summarizePayouts(payouts);
-    const pendingBalance = Math.max(0, earnings.netReceived - totalPaidOut - reservedPayouts);
+    const balances = summarizeBalances(payments, payouts);
+    const singleBalance = balances.length === 1 && balances[0].currency === earnings.currency ? balances[0] : null;
 
     res.json({
       success: true,
       earnings,
-      grossEarned: earnings.netReceived,
-      totalPaidOut: Math.round(totalPaidOut * 100) / 100,
-      pendingBalance: Math.round(pendingBalance * 100) / 100,
-      reservedPayouts,
+      balances,
+      grossEarned: singleBalance?.grossEarned ?? null,
+      totalPaidOut: singleBalance?.totalPaidOut ?? null,
+      pendingBalance: singleBalance?.pendingBalance ?? null,
+      reservedPayouts: singleBalance?.reservedPayouts ?? null,
       bankDetails: maskBank(doctor.bankDetails),
       payouts: payouts.map(serializePayout),
     });

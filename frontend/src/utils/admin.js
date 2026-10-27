@@ -20,3 +20,27 @@ export function formatMoney(value, currency = 'LKR') {
   const locale = effectiveCurrency === 'USD' ? 'en-US' : 'en-LK'
   return new Intl.NumberFormat(locale, { style: 'currency', currency: effectiveCurrency }).format(value)
 }
+
+export function currencyBalances(summary) {
+  if (!summary || typeof summary !== 'object') return []
+  if (Array.isArray(summary.balances)) return summary.balances
+  if (Array.isArray(summary.byCurrency)) return summary.byCurrency
+  // Older single-currency responses remain readable during a rolling deploy.
+  // A mixed response must provide its balances instead of a fabricated total.
+  if (summary.currency === null) return []
+  return [{
+    ...summary,
+    currency: summary.currency || 'LKR',
+    receivedAmount: summary.receivedAmount ?? summary.netReceived,
+    refundedAmount: summary.refundedAmount ?? 0,
+    totalPaidOut: summary.totalPaidOut ?? 0,
+    reservedPayouts: summary.reservedPayouts ?? 0,
+    pendingBalance: summary.pendingBalance ?? summary.netReceived,
+  }]
+}
+
+export function formatBalances(summary, field) {
+  const balances = currencyBalances(summary)
+  if (!balances.length) return 'Balance unavailable'
+  return balances.map(balance => formatMoney(balance[field], balance.currency)).join(' / ')
+}

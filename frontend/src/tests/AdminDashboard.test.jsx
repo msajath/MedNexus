@@ -12,6 +12,32 @@ const response = (data, ok = true) => ({ ok, json: async () => data })
 beforeEach(() => { apiFetch.mockReset() })
 afterEach(cleanup)
 
+test('mixed hospital and doctor amounts remain separate through refunds and payout reservations', async () => {
+  const balances = [
+    { currency: 'LKR', receivedAmount: 2500, refundedAmount: 0, netReceived: 2500, totalPaidOut: 500, reservedPayouts: 100, pendingBalance: 1900 },
+    { currency: 'USD', receivedAmount: 75, refundedAmount: 25, netReceived: 50, totalPaidOut: 10, reservedPayouts: 5, pendingBalance: 35 },
+  ]
+  apiFetch.mockImplementation(async url => {
+    if (url.endsWith('/earnings')) return response({
+      earnings: { currency: null, netReceived: null, receivedAmount: null, refundedAmount: null, byCurrency: balances },
+      balances, doctors: [{ doctorId: 'mixed', name: 'Dr. Mixed', currency: null, netReceived: null, balances }],
+    })
+    if (url.endsWith('/recent-activity')) return response({ activity: [] })
+    return response({ stats: { totalDoctors: 1, totalPatients: 1, monthlyAppointments: 1 } })
+  })
+  render(<MemoryRouter><AdminDashboard /></MemoryRouter>)
+  const revenue = await within(screen.getByText('Total Hospital Revenue').parentElement).findByText(/LKR\s*2,500\.00 \/ \$50\.00/)
+  expect(revenue).toBeInTheDocument()
+  const cells = within(screen.getByRole('row', { name: /Dr. Mixed/ })).getAllByRole('cell')
+  expect(cells[2]).toHaveTextContent(/LKR\s*2,500\.00 \/ \$75\.00/)
+  expect(cells[3]).toHaveTextContent(/LKR\s*0\.00 \/ \$25\.00/)
+  expect(cells[4]).toHaveTextContent(/LKR\s*2,500\.00 \/ \$50\.00/)
+  expect(cells[5]).toHaveTextContent(/LKR\s*500\.00 \/ \$10\.00/)
+  expect(cells[6]).toHaveTextContent(/LKR\s*100\.00 \/ \$5\.00/)
+  expect(cells[7]).toHaveTextContent(/LKR\s*1,900\.00 \/ \$35\.00/)
+  expect(screen.queryByText(/2,550\.00/)).not.toBeInTheDocument()
+})
+
 test('historical hospital and doctor receipts keep their USD currency', async () => {
   apiFetch.mockImplementation(async url => {
     if (url.endsWith('/earnings')) return response({
