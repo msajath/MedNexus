@@ -12,6 +12,23 @@ const response = (data, ok = true) => ({ ok, json: async () => data })
 beforeEach(() => { apiFetch.mockReset() })
 afterEach(cleanup)
 
+test('historical hospital and doctor receipts keep their USD currency', async () => {
+  apiFetch.mockImplementation(async url => {
+    if (url.endsWith('/earnings')) return response({
+      earnings: { receivedAmount: 150, refundedAmount: 25, netReceived: 125, currency: 'USD' },
+      doctors: [{ doctorId: 'usd-doctor', name: 'Dr. Historical', currency: 'USD', receivedAmount: 150,
+        refundedAmount: 25, netReceived: 125, totalPaidOut: 10, pendingBalance: 115 }],
+    })
+    if (url.endsWith('/recent-activity')) return response({ activity: [] })
+    return response({ stats: { totalDoctors: 1, totalPatients: 1, monthlyAppointments: 1 } })
+  })
+  render(<MemoryRouter><AdminDashboard /></MemoryRouter>)
+  expect(await within(screen.getByText('Total Hospital Revenue').parentElement).findByText('$125.00')).toBeInTheDocument()
+  const row = screen.getByRole('row', { name: /Dr. Historical/ })
+  for (const amount of ['$150.00', '$25.00', '$125.00', '$10.00', '$115.00']) expect(within(row).getByText(amount)).toBeInTheDocument()
+  expect(row).not.toHaveTextContent('LKR')
+})
+
 test('shows operational counts and receipt-based net earnings for every doctor', async () => {
   apiFetch.mockImplementation(async url => {
     if (url.endsWith('/ready')) return response({})

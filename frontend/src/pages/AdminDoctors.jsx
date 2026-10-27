@@ -147,7 +147,7 @@ export default function AdminDoctors() {
     const earningsEntry = doctorEarnings.find(e => e.doctorId === (doc._id || doc.id || doc.doctorId))
     const bank = doc.bankDetails || earningsEntry?.bankDetails || {}
     const pendingBalance = earningsEntry?.pendingBalance ?? (earningsEntry?.netReceived || 0)
-    setPayoutModalDoctor({ ...doc, pendingBalance })
+    setPayoutModalDoctor({ ...doc, pendingBalance, currency: earningsEntry?.currency || doc.currency || 'LKR' })
     setPayoutForm({
       amount: pendingBalance > 0 ? String(pendingBalance) : '',
       bankName: bank.bankName || '',
@@ -183,6 +183,7 @@ export default function AdminDoctors() {
         body: JSON.stringify({
           doctorId,
           amount: amountNum,
+          currency: payoutModalDoctor.currency,
           bankDetails: {
             bankName: payoutForm.bankName.trim(),
             accountNumber: payoutForm.accountNumber.trim(),
@@ -274,17 +275,17 @@ export default function AdminDoctors() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5">
                 <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
                   <span className="text-xs uppercase font-semibold text-navy-muted">Total Hospital Revenue</span>
-                  <p className="text-2xl font-bold text-navy mt-1">{formatMoney(earnings?.netReceived, 'LKR')}</p>
+                  <p className="text-2xl font-bold text-navy mt-1">{formatMoney(earnings?.netReceived, earnings?.currency)}</p>
                   <p className="text-xs text-navy-muted mt-1">From all completed appointments</p>
                 </div>
                 <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
                   <span className="text-xs uppercase font-semibold text-navy-muted">Total Paid to Doctors (Salary)</span>
-                  <p className="text-2xl font-bold text-primary mt-1">{formatMoney(totalDoctorPayouts, 'LKR')}</p>
+                  <p className="text-2xl font-bold text-primary mt-1">{formatMoney(totalDoctorPayouts, earnings?.currency)}</p>
                   <p className="text-xs text-navy-muted mt-1">Confirmed bank transfers: {confirmedTransferCount}</p>
                 </div>
                 <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
                   <span className="text-xs uppercase font-semibold text-navy-muted">Hospital Retained Profit</span>
-                  <p className="text-2xl font-bold text-green-700 mt-1">{formatMoney(hospitalRetained, 'LKR')}</p>
+                  <p className="text-2xl font-bold text-green-700 mt-1">{formatMoney(hospitalRetained, earnings?.currency)}</p>
                   <p className="text-xs text-navy-muted mt-1">Net after doctor salary disbursements</p>
                 </div>
               </div>
@@ -321,11 +322,11 @@ export default function AdminDoctors() {
                             LKR {feeDisplay}
                             <span className="block text-[11px] text-navy-muted font-normal">Fixed by Admin</span>
                           </td>
-                          <td className="p-3 font-semibold text-navy">{formatMoney(doc.netReceived, 'LKR')}</td>
-                          <td className="p-3 text-primary font-medium">{formatMoney(doc.totalPaidOut || 0, 'LKR')}</td>
+                          <td className="p-3 font-semibold text-navy">{formatMoney(doc.netReceived, doc.currency)}</td>
+                          <td className="p-3 text-primary font-medium">{formatMoney(doc.totalPaidOut || 0, doc.currency)}</td>
                           <td className="p-3">
                             <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${(doc.pendingBalance || doc.netReceived) > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-600'}`}>
-                              {formatMoney(doc.pendingBalance ?? doc.netReceived ?? 0, 'LKR')}
+                              {formatMoney(doc.pendingBalance ?? doc.netReceived ?? 0, doc.currency)}
                             </span>
                           </td>
                           <td className="p-3 text-center">
@@ -665,7 +666,7 @@ export default function AdminDoctors() {
                         {p.reference || '—'}
                       </td>
                       <td className="p-3 font-bold text-emerald-700">
-                        ${p.amount.toFixed(2)}
+                        {formatMoney(p.amount, p.currency)}
                       </td>
                       <td className="p-3 text-xs text-navy-muted">
                         {p.processedBy?.name || 'Administrator'}
@@ -719,7 +720,7 @@ export default function AdminDoctors() {
                   <div className="text-right">
                     <span className="text-xs text-outline uppercase font-semibold">Available Unpaid Balance</span>
                     <p className="font-bold text-lg text-emerald-700">
-                      Rs. {Number(payoutModalDoctor.pendingBalance || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {formatMoney(payoutModalDoctor.pendingBalance || 0, payoutModalDoctor.currency)}
                     </p>
                   </div>
                 </div>
@@ -727,19 +728,19 @@ export default function AdminDoctors() {
                 {/* Amount to send */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-bold text-navy uppercase">Payout Amount (LKR)</label>
+                    <label className="text-xs font-bold text-navy uppercase">Payout Amount ({payoutModalDoctor.currency})</label>
                     {payoutModalDoctor.pendingBalance > 0 && (
                       <button
                         type="button"
                         onClick={() => setPayoutForm({ ...payoutForm, amount: String(payoutModalDoctor.pendingBalance) })}
                         className="text-xs font-bold text-primary hover:underline"
                       >
-                        Use available balance (Rs. {Number(payoutModalDoctor.pendingBalance).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                        Use available balance ({formatMoney(payoutModalDoctor.pendingBalance, payoutModalDoctor.currency)})
                       </button>
                     )}
                   </div>
                   <div className="relative">
-                    <span className="absolute left-3 top-2.5 text-navy font-bold">Rs.</span>
+                    <span className="absolute left-3 top-2.5 text-navy font-bold">{payoutModalDoctor.currency}</span>
                     <input
                       type="number"
                       step="0.01"

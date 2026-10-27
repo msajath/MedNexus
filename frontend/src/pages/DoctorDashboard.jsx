@@ -24,6 +24,7 @@ export default function DoctorDashboard() {
   const [payoutSummary, setPayoutSummary] = useState({
     totalPaidOut: 0,
     pendingBalance: 0,
+    currency: 'LKR',
   })
   const now = new Date()
   const [currentMonth] = useState(now.toLocaleString('default', { month: 'long', year: 'numeric' }))
@@ -57,6 +58,7 @@ export default function DoctorDashboard() {
       setPayoutSummary({
         totalPaidOut: paymentData.totalPaidOut || 0,
         pendingBalance: paymentData.pendingBalance ?? (paymentData.earnings.netReceived || 0),
+        currency: paymentData.earnings.currency || 'LKR',
       })
       setError('')
     }).catch(() => {
@@ -88,7 +90,7 @@ export default function DoctorDashboard() {
           <StatCard icon="calendar_today" value={loading || error ? '—' : stats.todayCount.toString()} label="Today's Appointments" color="var(--color-primary)" />
           <StatCard icon="people" value={loading || error ? '—' : stats.patientCount.toString()} label="Total Patients" color="var(--color-success)" />
           <StatCard icon="payments" value={loading || error ? '—' : stats.totalEarnings} label="Consultation Earnings" color="#8b5cf6" />
-          <StatCard icon="account_balance" value={loading || error ? '—' : formatMoney(payoutSummary.totalPaidOut, 'LKR')} label="Transferred to Bank" color="#059669" />
+          <StatCard icon="account_balance" value={loading || error ? '—' : formatMoney(payoutSummary.totalPaidOut, payoutSummary.currency)} label="Transferred to Bank" color="#059669" />
         </div>
 
         {!loading && !error && (
@@ -99,7 +101,7 @@ export default function DoctorDashboard() {
             </div>
             <div className="shrink-0 flex items-center gap-2 font-semibold">
               <span className="text-navy-muted">Available for payout:</span>
-              <span className="text-sm font-bold text-purple-800">{formatMoney(payoutSummary.pendingBalance, 'LKR')} pending</span>
+              <span className="text-sm font-bold text-purple-800">{formatMoney(payoutSummary.pendingBalance, payoutSummary.currency)} pending</span>
             </div>
           </div>
         )}
@@ -186,7 +188,7 @@ export default function DoctorDashboard() {
                         <span className="text-navy-muted font-mono">{p.bankDetails?.accountNumber ? `••••${p.bankDetails.accountNumber.slice(-4)}` : 'Bank'}</span>
                       </td>
                       <td className="p-3 text-xs text-navy-muted">{p.notes || p.reference || 'Consultation Payout'}</td>
-                      <td className="p-3 text-right font-bold text-emerald-700">{formatMoney(Number(p.amount), 'LKR')}</td>
+                      <td className="p-3 text-right font-bold text-emerald-700">{formatMoney(Number(p.amount), p.currency)}</td>
                       <td className="p-3 text-center">
                         <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           {p.status}

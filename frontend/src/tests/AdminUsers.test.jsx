@@ -11,6 +11,16 @@ const doctor = { _id: 'doctor-user', name: 'Dr. Pending', email: 'pending@exampl
 beforeEach(() => { apiFetch.mockReset() })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
+test('doctor account details preserve the currency of historical earnings', async () => {
+  apiFetch.mockResolvedValueOnce(response({ users: [doctor] })).mockResolvedValueOnce(response({
+    doctor: { ...doctor, earnings: 75, earningsSummary: { netReceived: 75, currency: 'USD' }, appointments: [], patients: [] },
+  }))
+  render(<AdminUsers />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Dr. Pending' }))
+  const earningsLabel = await screen.findByText('Earnings')
+  expect(await within(earningsLabel.parentElement).findByText('$75.00')).toBeInTheDocument()
+})
+
 test('failed user loads show the server error and retry instead of an empty successful list', async () => {
   apiFetch.mockResolvedValueOnce(response({ message: 'User directory unavailable' }, false))
     .mockResolvedValueOnce(response({ users: [doctor] }))

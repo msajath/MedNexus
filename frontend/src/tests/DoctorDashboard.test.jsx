@@ -16,6 +16,22 @@ const moneyCard = () => within(screen.getByText('Consultation Earnings').parentE
 beforeEach(() => { apiFetchJson.mockReset() })
 afterEach(cleanup)
 
+test('bank and pending balances preserve USD while individual LKR payouts retain their currency', async () => {
+  apiFetchJson.mockImplementation(async url => url.endsWith('/payments/my') ? {
+    earnings: earnings(75), totalPaidOut: 10, pendingBalance: 65,
+    payouts: [
+      { _id: 'old', amount: 5, currency: 'USD', reference: 'legacy-usd', status: 'completed', createdAt: '2026-10-20T10:00:00Z' },
+      { _id: 'new', amount: 1000, currency: 'LKR', reference: 'current-lkr', status: 'pending', createdAt: '2026-10-20T10:00:00Z' },
+    ],
+  } : { appointments: [] })
+  renderPage()
+  const transferred = within(screen.getByText('Transferred to Bank').parentElement)
+  expect(await transferred.findByText('$10.00')).toBeInTheDocument()
+  expect(screen.getByText('$65.00 pending')).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: /legacy-usd/ })).toHaveTextContent('$5.00')
+  expect(screen.getByRole('row', { name: /current-lkr/ })).toHaveTextContent(/LKR\s*1,000\.00/)
+})
+
 test('shows the doctor payment endpoint net receipts and the full today count, without fee estimates', async () => {
   apiFetchJson.mockImplementation(async url => url.endsWith('/payments/my') ? { earnings: earnings(75) } : { appointments })
   renderPage()

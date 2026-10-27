@@ -280,7 +280,7 @@ export default function AdminUsers() {
                 <div className="p-6 flex flex-col gap-6">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
-                      ['Earnings', formatMoney(selectedDoctor.earnings || 0, 'LKR')],
+                      ['Earnings', formatMoney(selectedDoctor.earnings || 0, selectedDoctor.earningsSummary?.currency)],
                       ['Appointments', selectedDoctor.totalAppointments || 0],
                       ['Completed', selectedDoctor.completedAppointments || 0],
                       ['Patients', selectedDoctor.totalPatients || 0],
