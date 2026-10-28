@@ -11,6 +11,17 @@ const password = (field) => body(field).custom((value, { req }) => {
   if (issue) throw new Error(issue);
   return true;
 });
+const isValidPhoneNumber = (value) => {
+  if (typeof value !== 'string' || value.length > 40) return false;
+  const normalized = value.trim();
+  if (!normalized) return true;
+  if (!/^\+?[0-9 ()-]+$/.test(normalized)) return false;
+  const digits = normalized.replace(/[^0-9]/g, '');
+  return digits.length >= 7 && digits.length <= 15;
+};
+const phone = (field) => body(field).optional().custom(isValidPhoneNumber)
+  .withMessage('Use 7 to 15 digits with an optional leading +, spaces, parentheses or hyphens, or leave blank')
+  .bail().trim();
 const check = (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(400).json({ success: false, errors: errors.array().map(({ msg, path }) => ({ msg, path })) });
@@ -26,7 +37,7 @@ const doctorRules = [text('specialty', 120), body('fee').optional().isFloat({ mi
   text('education.*.degree', 200), text('education.*.institution', 200), text('education.*.year', 40),
   body('experienceHistory').optional().isArray({ max: 30 }), text('experienceHistory.*.title', 200),
   text('experienceHistory.*.hospital', 200), text('experienceHistory.*.period', 100)];
-const profileRules = [text('name', 120), text('phone', 40), text('address', 1000),
+const profileRules = [text('name', 120), phone('phone'), text('address', 1000),
   body('dob').optional().custom((value) => value === '' || isValidDate(value)),
   body('gender').optional().isIn(['Male', 'Female', 'Other', '']),
   body('bloodType').optional().isIn(['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'Unknown', '']),
@@ -50,4 +61,4 @@ const scheduleRules = [body('schedule').isArray({ min: 7, max: 7 }).bail().custo
   }
   return days.size === 0;
 }).withMessage('Provide seven unique days with valid half-hour times; Saturday and Sunday must be closed')];
-module.exports = { body, query, text, password, check, doctorRules, profileRules, recordRules, scheduleRules };
+module.exports = { body, query, text, password, phone, isValidPhoneNumber, check, doctorRules, profileRules, recordRules, scheduleRules };

@@ -460,6 +460,18 @@ router.put('/contact-messages/:id/status', validateObjectId('id'), async (req, r
   }
 });
 
+// Support enquiries have no clinical or financial references. Only this
+// standalone document is removed; patient accounts and history are retained.
+router.delete('/contact-messages/:id', validateObjectId('id'), async (req, res) => {
+  try {
+    const message = await ContactMessage.findByIdAndDelete(req.params.id);
+    if (!message) return res.status(404).json({ success: false, message: 'Contact message not found' });
+    return res.json({ success: true, message: 'Contact message deleted' });
+  } catch (error) {
+    return errorHandler(error, req, res, () => {});
+  }
+});
+
 // ──────────────────────────────────────────────
 // @route   GET /api/admin/appointments
 // @desc    Get all appointments with full patient/doctor info
@@ -558,7 +570,7 @@ router.put('/doctors/:id/fee', validateObjectId('id'), async (req, res) => {
 
     res.json({
       success: true,
-      message: `Consultation fee for doctor successfully updated to $${fee}`,
+      message: `Consultation fee for doctor successfully updated to LKR ${fee}`,
       doctor: {
         id: doctor._id,
         userId: doctor.user,

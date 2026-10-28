@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { limiter, accountLimiter } = require('../middleware/security');
-const { password: passwordRule, text, doctorRules, profileRules } = require('../middleware/validateInput');
+const { password: passwordRule, phone: phoneRule, text, doctorRules, profileRules } = require('../middleware/validateInput');
 const { body, validationResult } = require('express-validator');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
@@ -41,7 +41,7 @@ router.post(
   limiter(20, 60 * 60 * 1000),
   [
     text('name', 120, false),
-    text('phone', 40),
+    phoneRule('phone'),
     ...doctorRules,
     body('email').isString().bail().trim().isLength({ max: 254 }).isEmail().withMessage('Please provide a valid email'),
     passwordRule('password'),

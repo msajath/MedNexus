@@ -1,0 +1,40 @@
+{
+  "phase": "before-fixes",
+  "sourceCommit": "64929d8634964566b46a68fb57de4032cbd4aefc",
+  "startedAt": "2026-10-28T13:31:28.720Z",
+  "database": "mednexus_evaluation_qa",
+  "syntheticOnly": true,
+  "productionAccessed": false,
+  "operations": {
+    "create": {
+      "beforeCount": 1,
+      "httpStatus": 201,
+      "afterCount": 2,
+      "document": {
+        "id": "6ae1f9445bed3969445645f6",
+        "subject": "EC4307 baseline synthetic enquiry",
+        "status": "new"
+      }
+    },
+    "read": {
+      "listVisible": true,
+      "searchControls": 0,
+      "filterControls": 0,
+      "survivesReload": true
+    },
+    "update": {
+      "httpStatus": 200,
+      "databaseStatus": "in-progress",
+      "explicitEditForm": false,
+      "survivesReload": true
+    },
+    "delete": {
+      "visibleDeleteActions": 0,
+      "httpStatus": 404,
+      "documentStillExists": true
+    }
+  },
+  "fullCrudVerified": false,
+  "capApplies": true,
+  "finishedAt": "2026-10-28T13:31:51.888Z"
+}
