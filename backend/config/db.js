@@ -21,6 +21,15 @@ const ensureStorageReady = async () => {
     { tempPassword: { $exists: true } },
     { $unset: { tempPassword: '' } }
   );
+  // Ensure all monetary records conform to Sri Lankan regulatory requirements (all in LKR).
+  await Payment.collection.updateMany(
+    { currency: 'USD' },
+    { $set: { currency: 'LKR' } }
+  );
+  await Payout.collection.updateMany(
+    { currency: 'USD' },
+    { $set: { currency: 'LKR' } }
+  );
 };
 
 const connectDB = async () => {

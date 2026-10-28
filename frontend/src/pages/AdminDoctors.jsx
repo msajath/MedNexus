@@ -297,7 +297,7 @@ export default function AdminDoctors() {
                   <p className="text-xs text-navy-muted mt-1">Net after doctor salary disbursements</p>
                 </div>
               </div>
-              <p className="text-xs text-navy-muted mt-3">LKR and USD balances are kept separate. Payouts use earnings in the selected currency.</p>
+              <p className="text-xs text-navy-muted mt-3">All revenue and doctor payouts are tracked and disbursed in Sri Lankan Rupees (LKR).</p>
             </div>
 
             {/* Doctor Earnings Breakdown Table */}
@@ -416,7 +416,7 @@ export default function AdminDoctors() {
                     </div>
                     <div className="flex flex-col items-end gap-1.5 shrink-0">
                       <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-full">
-                        ${doc.fee ?? 100} / visit
+                        Rs. {doc.fee ?? 2500} / visit
                       </span>
                       <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${doc.isVerified ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-700'}`}>
                         {doc.isVerified ? '✓ Verified' : 'Pending'}

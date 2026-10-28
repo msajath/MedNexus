@@ -55,8 +55,8 @@ router.get('/stats', async (req, res) => {
         totalAppointments: totalAppointments.toLocaleString(),
         monthlyAppointments: monthlyAppointments.toLocaleString(),
         pendingApprovals: pendingApprovals.toString(),
-        revenue: earnings.byCurrency.map(summary => new Intl.NumberFormat(summary.currency === 'USD' ? 'en-US' : 'en-LK', {
-          style: 'currency', currency: summary.currency,
+        revenue: earnings.byCurrency.map(summary => new Intl.NumberFormat('en-LK', {
+          style: 'currency', currency: 'LKR',
         }).format(summary.netReceived)).join(' / '),
       },
       appointmentSummary,
