@@ -4,6 +4,7 @@ import Footer from '../components/Footer'
 import { useAuth } from '../context/AuthContext'
 import { specialties } from '../data/mockData'
 import { API_BASE, apiFetch } from '../config'
+import { phoneIssue } from '../utils/profile'
 
 export default function DoctorProfileSettings() {
   const { user, setUser } = useAuth()
@@ -22,7 +23,8 @@ export default function DoctorProfileSettings() {
     fee: 100,
     experience: '1+ Years',
     location: '',
-    bio: ''
+    bio: '',
+    bankName: '', accountNumber: '', accountHolderName: '', routingNumber: '',
   })
   
   const [isSaving, setIsSaving] = useState(false)
@@ -88,6 +90,8 @@ export default function DoctorProfileSettings() {
   const handleChange = (field, value) => setFormData({ ...formData, [field]: value })
 
   const handleSave = async () => {
+    const issue = phoneIssue(formData.phone)
+    if (issue) { setMessage({ type: 'error', text: issue }); return }
     setIsSaving(true)
     setMessage({ type: '', text: '' })
     try {

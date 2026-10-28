@@ -6,6 +6,7 @@ process.env.ALLOWED_ORIGINS = 'http://127.0.0.1:5174';
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const mongoose = require('mongoose');
 const express = require('express');
+const crypto = require('crypto');
 const { createSmtpInbox } = require('../tests/helpers/smtpInbox');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
@@ -45,6 +46,20 @@ async function main() {
     res.set('Cache-Control', 'no-store');
     const email = typeof req.query.email === 'string' ? req.query.email.toLowerCase() : '';
     res.json({ messages: inbox.messages.filter(message => message.to.includes(email)) });
+  });
+  // Direct MongoDB evidence for synthetic CRUD tests. This route is available
+  // only in this guarded, loopback-bound QA entry point, never server.js.
+  qaApp.get('/__qa/contact-state/:id', async (req, res) => {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) return res.status(400).json({ message: 'Invalid QA contact ID' });
+    const document = await ContactMessage.collection.findOne({ _id: new mongoose.Types.ObjectId(req.params.id) });
+    const collections = ['users', 'doctors', 'appointments', 'medicalrecords', 'payments', 'payouts'];
+    const counts = await Promise.all(collections.map(name => mongoose.connection.collection(name).countDocuments()));
+    res.set('Cache-Control', 'no-store').json({
+      count: await ContactMessage.collection.countDocuments(),
+      document: document ? { id: String(document._id), subject: document.subject, status: document.status,
+        immutableDigest: crypto.createHash('sha256').update(JSON.stringify([document.name, document.email, document.subject, document.message])).digest('hex') } : null,
+      otherCounts: Object.fromEntries(collections.map((name, index) => [name, counts[index]])),
+    });
   });
   qaApp.use(app);
   const server = qaApp.listen(5001, '127.0.0.1');

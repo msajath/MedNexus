@@ -118,7 +118,7 @@ export default function DoctorDashboard() {
                 <span className="text-sm font-bold text-purple-800">{formatBalances(payoutSummary, 'pendingBalance')} pending</span></div>
               <div><span className="text-navy-muted">Reserved for payout: </span>
                 <span>{formatBalances(payoutSummary, 'reservedPayouts')}</span></div>
-              <span className="text-navy-muted">All balances and payouts are in Sri Lankan Rupees (LKR).</span>
+              <span className="text-navy-muted">LKR and USD balances are kept separate.</span>
             </div>
           </div>
         )}

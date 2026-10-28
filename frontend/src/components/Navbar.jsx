@@ -9,6 +9,7 @@ export default function Navbar() {
   const location = useLocation()
   const navigate = useNavigate()
   const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
   const dropdownRef = useRef(null)
 
   const getDashboardLink = () => {
@@ -28,6 +29,7 @@ export default function Navbar() {
   const getAppointmentsLink = () => {
     if (!user) return '/login'
     if (user.role === 'doctor') return '/doctor/appointments'
+    if (user.role === 'admin') return '/admin/appointments'
     return '/patient/appointments'
   }
 
@@ -44,7 +46,7 @@ export default function Navbar() {
 
   // Close dropdown on route change
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => setDropdownOpen(false), 0)
+    const timeoutId = window.setTimeout(() => { setDropdownOpen(false); setMobileOpen(false) }, 0)
     return () => window.clearTimeout(timeoutId)
   }, [location.pathname])
 
@@ -88,9 +90,10 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
+          <button type="button" aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileOpen} aria-controls="public-mobile-menu" onClick={() => setMobileOpen(value => !value)} className="md:hidden p-2 rounded-lg text-navy border border-outline-variant"><span aria-hidden="true" className="material-icons-outlined">{mobileOpen ? 'close' : 'menu'}</span></button>
           {isAuthenticated ? (
             <div className="relative" ref={dropdownRef}>
-              <div 
+              <button type="button" aria-label="Open account menu" aria-expanded={dropdownOpen}
                 className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary-dark text-white flex items-center justify-center font-semibold text-sm cursor-pointer hover:scale-110 transition-transform select-none overflow-hidden border border-white/20"
                 onClick={() => setDropdownOpen(!dropdownOpen)}
                 title={user.name}
@@ -102,7 +105,7 @@ export default function Navbar() {
                     {user.name ? user.name.split(' ').map(n => n[0]).join('').slice(0, 2) : <span className="material-icons-outlined text-[18px]">person</span>}
                   </span>
                 )}
-              </div>
+              </button>
 
               {/* Dropdown Menu */}
               {dropdownOpen && (
@@ -159,6 +162,9 @@ export default function Navbar() {
           )}
         </div>
       </div>
+      {mobileOpen && <div id="public-mobile-menu" className="md:hidden absolute top-full left-0 right-0 bg-white border-b border-outline-variant shadow-lg p-4 grid gap-2">
+        {[['/', 'Home'], ['/doctors', 'All doctors'], ['/about', 'About'], ['/contact', 'Contact'], ['/login', 'Sign in'], ['/admin/login', 'Admin panel']].map(([to, label]) => <Link key={to} to={to} onClick={() => setMobileOpen(false)} className="p-3 rounded-lg text-navy hover:bg-surface">{label}</Link>)}
+      </div>}
     </motion.nav>
   )
 }

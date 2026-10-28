@@ -105,6 +105,14 @@ test.each([PatientProfile, DoctorProfileSettings, AdminProfile])('%s rejects uns
   expect(JSON.parse(apiFetch.mock.calls[0][1].body).avatar).toBeNull()
 })
 
+test.each([PatientProfile, DoctorProfileSettings, AdminProfile])('%s rejects malformed phone text before sending a profile update', Profile => {
+  openProfile(Profile)
+  change('Phone Number', 'not a phone')
+  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  expect(screen.getByText(/Enter a phone number using 7 to 15 digits/)).toBeInTheDocument()
+  expect(apiFetch).not.toHaveBeenCalled()
+})
+
 test.each([PatientProfile, DoctorProfileSettings, AdminProfile])('%s previews and saves a supported avatar image', async Profile => {
   apiFetch.mockResolvedValue(reply({ success: true, user: initialUser }))
   const { container } = openProfile(Profile)

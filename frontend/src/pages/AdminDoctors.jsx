@@ -297,7 +297,7 @@ export default function AdminDoctors() {
                   <p className="text-xs text-navy-muted mt-1">Net after doctor salary disbursements</p>
                 </div>
               </div>
-              <p className="text-xs text-navy-muted mt-3">All revenue and doctor payouts are tracked and disbursed in Sri Lankan Rupees (LKR).</p>
+              <p className="text-xs text-navy-muted mt-3">LKR and USD balances are kept separate. Payout requests use the selected currency; bank transfers are not connected.</p>
             </div>
 
             {/* Doctor Earnings Breakdown Table */}

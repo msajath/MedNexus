@@ -287,6 +287,30 @@ withMongo('Doctors can read only their own recorded-payment totals', () => {
     expect(await Payout.countDocuments()).toBe(0);
   });
 
+  test('database startup preserves the original currency and amount of all financial documents', async () => {
+    await Promise.all([receipt(doctor, 5000), receipt(doctor, 250000, 'received', 'LKR')]);
+    await Payout.create({ doctor: doctor._id, doctorUser: doctorUser._id, processedBy: admin._id,
+      currency: 'USD', amount: 10, status: 'pending',
+      bankDetails: { bankName: 'Sample Bank', accountNumber: '0000012345', accountHolderName: 'Sample Doctor' },
+    });
+    const payments = await Payment.collection.find().sort({ _id: 1 }).toArray();
+    const payouts = await Payout.collection.find().sort({ _id: 1 }).toArray();
+    const previous = { MONGO_URI: process.env.MONGO_URI, MONGO_STANDARD_URI: process.env.MONGO_STANDARD_URI };
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    process.env.MONGO_URI = process.env.MONGO_TEST_URI;
+    delete process.env.MONGO_STANDARD_URI;
+    try {
+      await require('../../config/db')();
+      expect(await Payment.collection.find().sort({ _id: 1 }).toArray()).toEqual(payments);
+      expect(await Payout.collection.find().sort({ _id: 1 }).toArray()).toEqual(payouts);
+    } finally {
+      log.mockRestore();
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key]; else process.env[key] = value;
+      }
+    }
+  });
+
   test('payout-only USD history retains its currency and removed-doctor attribution without an LKR settlement scalar', async () => {
     await Payout.create({ doctor: doctor._id, doctorUser: doctorUser._id, processedBy: admin._id,
       currency: 'USD', amount: 10, status: 'completed', providerTransferId: 'synthetic-history', providerConfirmedAt: new Date(),

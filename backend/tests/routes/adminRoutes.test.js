@@ -26,6 +26,7 @@ const MedicalRecord = require('../../models/MedicalRecord');
 const Message = require('../../models/Message');
 const Payment = require('../../models/Payment');
 const Payout = require('../../models/Payout');
+const ContactMessage = require('../../models/ContactMessage');
 const adminRoutes = require('../../routes/adminRoutes');
 
 const app = express();
@@ -34,6 +35,30 @@ app.use('/api/admin', adminRoutes);
 
 describe('Admin Routes', () => {
   beforeEach(() => jest.clearAllMocks());
+
+  it('deletes only the selected standalone enquiry and reports missing records', async () => {
+    const id = '507f1f77bcf86cd799439011';
+    ContactMessage.findByIdAndDelete.mockResolvedValueOnce({ _id: id }).mockResolvedValueOnce(null);
+    expect((await request(app).delete(`/api/admin/contact-messages/${id}`)).status).toBe(200);
+    expect(ContactMessage.findByIdAndDelete).toHaveBeenCalledWith(id);
+    expect((await request(app).delete(`/api/admin/contact-messages/${id}`)).status).toBe(404);
+    expect(User.deleteMany).not.toHaveBeenCalled();
+    expect(Appointment.deleteMany).not.toHaveBeenCalled();
+    expect(Payment.deleteMany).not.toHaveBeenCalled();
+    expect(MedicalRecord.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed enquiry IDs before deletion and handles storage errors safely', async () => {
+    expect((await request(app).delete('/api/admin/contact-messages/invalid')).status).toBe(400);
+    expect(ContactMessage.findByIdAndDelete).not.toHaveBeenCalled();
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      ContactMessage.findByIdAndDelete.mockRejectedValueOnce(new Error('PRIVATE_DELETE_STORE'));
+      const result = await request(app).delete('/api/admin/contact-messages/507f1f77bcf86cd799439011');
+      expect(result.status).toBe(500);
+      expect(result.text).not.toContain('PRIVATE_DELETE_STORE');
+    } finally { log.mockRestore(); }
+  });
 
   it('keeps a removed doctor USD-only payout history without exposing mislabeled legacy LKR totals', async () => {
     const doctorId = '507f191e810c19729de860ea';

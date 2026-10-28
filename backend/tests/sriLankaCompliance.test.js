@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Payment = require('../models/Payment');
 const Payout = require('../models/Payout');
 const { summarizePayments } = require('../utils/payments');
+const { isValidPhoneNumber } = require('../middleware/validateInput');
 
 describe('Sri Lankan Healthcare Compliance & Localization Unit Tests', () => {
   const dummyId = new mongoose.Types.ObjectId();
@@ -112,22 +113,12 @@ describe('Sri Lankan Healthcare Compliance & Localization Unit Tests', () => {
     expect(newNicRegex.test('1990123456789')).toBe(false); // 13 digits
   });
 
-  test('Sri Lankan mobile and landline phone number formats validate accurately', () => {
-    const slPhoneRegex = /^(?:0|\+94)(?:7[01245678]\d{7}|(?:11|21|23|24|25|26|27|31|32|33|34|35|36|37|38|41|45|47|51|52|54|55|57|63|65|66|67)\d{7})$/;
-
-    // Domestic 07X mobile formats
-    expect(slPhoneRegex.test('0771234567')).toBe(true);
-    expect(slPhoneRegex.test('0712345678')).toBe(true);
-    expect(slPhoneRegex.test('0769876543')).toBe(true);
-
-    // International +94 formats
-    expect(slPhoneRegex.test('+94771234567')).toBe(true);
-    expect(slPhoneRegex.test('+94712345678')).toBe(true);
-
-    // Domestic landline with area code
-    expect(slPhoneRegex.test('0112345678')).toBe(true); // Colombo
-    expect(slPhoneRegex.test('0812345678')).toBe(false); // 081 not in allocated prefixes list
-    expect(slPhoneRegex.test('0731234567')).toBe(false); // 073 is not an allocated SL mobile prefix
-    expect(slPhoneRegex.test('12345')).toBe(false);
+  test('the actual application phone validator accepts formatted numbers and rejects invalid input', () => {
+    for (const phone of ['', '0771234567', '0812345678', '+94 (77) 123-4567', '+1 202-555-0123']) {
+      expect(isValidPhoneNumber(phone)).toBe(true);
+    }
+    for (const phone of ['12345', 'telephone', '++94771234567', '1'.repeat(16), ' '.repeat(41), 771234567, null]) {
+      expect(isValidPhoneNumber(phone)).toBe(false);
+    }
   });
 });

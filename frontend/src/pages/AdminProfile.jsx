@@ -4,6 +4,7 @@ import Sidebar from '../components/Sidebar'
 import Footer from '../components/Footer'
 import PasswordChangeForm from '../components/PasswordChangeForm'
 import { API_BASE, apiFetch } from '../config'
+import { phoneIssue } from '../utils/profile'
 
 export default function AdminProfile() {
   const { user, setUser } = useAuth()
@@ -44,6 +45,8 @@ function AdminProfileForm({ user, setUser }) {
   const handleChange = (field, value) => setFormData({ ...formData, [field]: value })
 
   const handleSave = async () => {
+    const issue = phoneIssue(formData.phone)
+    if (issue) { setMessage({ type: 'error', text: issue }); return }
     setIsSaving(true)
     setMessage({ type: '', text: '' })
     try {

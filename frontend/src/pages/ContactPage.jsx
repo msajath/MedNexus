@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import { assets } from '../assets/assets'
@@ -7,9 +7,12 @@ import { API_BASE, apiFetch } from '../config'
 export default function ContactPage() {
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState({ type: '', text: '' })
+  const sending = useRef(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (sending.current) return
+    sending.current = true
     setLoading(true)
     setFeedback({ type: '', text: '' })
     const form = e.currentTarget
@@ -27,6 +30,7 @@ export default function ContactPage() {
     } catch (error) {
       setFeedback({ type: 'error', text: error.message })
     } finally {
+      sending.current = false
       setLoading(false)
     }
   }

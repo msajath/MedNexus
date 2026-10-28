@@ -5,6 +5,7 @@ import Footer from '../components/Footer'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE, apiFetch } from '../config'
 import PasswordChangeForm from '../components/PasswordChangeForm'
+import { phoneIssue } from '../utils/profile'
 
 export default function PatientProfile() {
   const navigate = useNavigate()
@@ -63,6 +64,8 @@ export default function PatientProfile() {
   const handleChange = (field, value) => setFormData({ ...formData, [field]: value })
 
   const handleSave = async () => {
+    const issue = phoneIssue(formData.phone)
+    if (issue) { setMessage({ type: 'error', text: issue }); return }
     setIsSaving(true)
     setMessage({ type: '', text: '' })
     try {
