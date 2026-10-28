@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises'
 const headers = { 'X-MedNexus-Request': '1' }
 const json = async response => { expect(response.ok(), await response.text()).toBe(true); return response.json() }
 const signIn = async (page, role) => json(await page.request.post('/api/auth/login', { headers, data: { email: `${role}@qa.example`, password: 'QA-password-123456' } }))
-const snapshot = (page, id = '000000000000000000000000') => page.request.get(`/__qa/contact-state/${id}`).then(json)
+const snapshot = (page, id = '000000000000000000000000') => page.request.get(`http://127.0.0.1:5001/__qa/contact-state/${id}`).then(json)
 
 test('support enquiry full CRUD uses the UI and persists each operation in the actual database', async ({ page }, testInfo) => {
   const evidence = { device: testInfo.project.name, startedAt: new Date().toISOString(), syntheticOnly: true, productionAccessed: false }
