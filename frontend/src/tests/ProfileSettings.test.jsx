@@ -129,13 +129,13 @@ test.each([PatientProfile, DoctorProfileSettings, AdminProfile])('%s previews an
 })
 
 test.each([PatientProfile, DoctorProfileSettings])('%s displays a rejected save without overwriting the signed-in user', async Profile => {
-  apiFetch.mockResolvedValue(reply({ success: false, message: 'Please provide a valid phone number.' }))
+  apiFetch.mockResolvedValue(reply({ success: false, message: 'Profile update was rejected.' }))
   openProfile(Profile)
-  change('Phone Number', 'invalid')
+  change('Phone Number', '0771234567')
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
-  expect(await screen.findByText('Please provide a valid phone number.')).toBeInTheDocument()
+  expect(await screen.findByText('Profile update was rejected.')).toBeInTheDocument()
   expect(setUser).not.toHaveBeenCalled()
-  expect(field('Phone Number')).toHaveValue('invalid')
+  expect(field('Phone Number')).toHaveValue('0771234567')
   expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
 })
 

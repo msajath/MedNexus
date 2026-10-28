@@ -10,7 +10,13 @@ test('support enquiry full CRUD uses the UI and persists each operation in the a
   const evidence = { device: testInfo.project.name, startedAt: new Date().toISOString(), syntheticOnly: true, productionAccessed: false }
   const subject = `EC4307 synthetic enquiry ${testInfo.project.name}`
   const before = await snapshot(page)
-  await page.goto('/contact')
+  if (testInfo.project.name === 'mobile') {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Open navigation menu' }).click()
+    await page.locator('#public-mobile-menu').getByRole('link', { name: 'Contact', exact: true }).click()
+    await expect(page).toHaveURL(/\/contact$/)
+  } else await page.goto('/contact')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
   await page.getByRole('button', { name: 'Send Message', exact: true }).click()
   expect(await page.getByLabel('Full Name', { exact: true }).evaluate(input => input.validity.valueMissing)).toBe(true)
   expect((await snapshot(page)).count).toBe(before.count)

@@ -66,7 +66,7 @@ export default function Navbar() {
     >
       <div className="max-w-[1280px] mx-auto px-6 h-full flex items-center justify-between">
         <Link to="/" className="flex items-center">
-          <img src={assets.logo} alt="MEDNEXUS Logo" className="w-36" />
+          <img src={assets.logo} alt="MEDNEXUS Logo" className="w-24 md:w-36" />
         </Link>
 
         <div className="hidden md:flex items-center gap-8">
