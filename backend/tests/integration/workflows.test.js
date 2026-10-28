@@ -52,7 +52,7 @@ withMongo('Real database API workflows', () => {
     const cookie = registered.headers['set-cookie'][0].split(';')[0];
     expect(registered.headers['set-cookie'][0]).toContain('HttpOnly');
     expect((await agent.get('/api/auth/me')).body.user.email).toBe('new@example.test');
-    const updated = await agent.put('/api/auth/profile').set('X-MedNexus-Request', '1').send({ phone: '123', address: 'Test Address' });
+    const updated = await agent.put('/api/auth/profile').set('X-MedNexus-Request', '1').send({ phone: '+94771234567', address: 'Test Address' });
     expect(updated.status).toBe(200);
     expect(updated.body.user.address).toBe('Test Address');
     expect((await User.findById(stored._id).select('+password')).password).toBe(stored.password);
