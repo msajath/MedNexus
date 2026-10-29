@@ -46,7 +46,6 @@ on the backend; the browser never connects directly to MongoDB.
 - `backend/routes`, `middleware`, `models` and `utils`: API handlers, validation, authorization and database operations.
 - `backend/tests`, `frontend/src/tests`, `frontend/e2e` and `frontend/e2e-ui`: unit, integration and browser tests.
 - `.github/workflows`: CI checks, security scans and gated container-image publication.
-- `docs/evaluation`: the EC4307 rubric audit, CRUD evidence, database review and submission preparation.
 
 ## Requirements
 
@@ -54,27 +53,6 @@ Use Node.js 24 with npm. Native development also needs a separate local MongoDB
 database; Docker Compose provides an alternative. Disposable QA can start its own
 MongoDB process, but its first run needs network access to download the MongoDB
 binary. Browser tests also require the Playwright Chromium browser.
-
-## EC4307 evaluation materials
-
-The evaluation follows the supplied 30-mark rubric. Complete CRUD on a suitable
-main entity must be verified before the 16-mark cap can be removed. Appointment
-cancellation and account deactivation are not represented as physical deletion.
-See the dated evidence and verification status in these guides:
-
-- [Rubric audit and feature inventory](docs/evaluation/ec4307-rubric-audit.md)
-- [CRUD workflow and persistence verification](docs/evaluation/crud-verification.md)
-- [Database design and actual-schema ERD](docs/evaluation/database-design-review.md)
-- [Confirmed issues and local fixes](docs/evaluation/evaluation-bug-fixes.md)
-- [Evidence-based mark estimate](docs/evaluation/final-mark-estimate.md)
-- [Timed demonstration script and explanation questions](docs/evaluation/demo-script.md)
-- [Report structure and submission checklist](docs/evaluation/submission-checklist.md)
-
-These materials support preparation; they do not guarantee marks or establish
-that the report, video or Google Sheet submission has been completed. Student
-identity and index-number filenames must be verified before submission. Review
-and understand AI-assisted changes and disclose assistance according to the
-university's requirements.
 
 ## Local development with Docker
 
@@ -193,10 +171,9 @@ Coverage gates are enforced by CI; the configured minimum global percentages
 | Frontend | 75% / 65% / 70% / 77% |
 
 The authentication middleware, MongoDB security utility and payment model also
-have stricter module-specific gates in `backend/jest.config.js`. The
-[dated evaluation audit](docs/evaluation/ec4307-rubric-audit.md) records the actual
-executed tests, counts, coverage and limitations. Test presence is not a passed
-result. Backend unit runs intentionally skip MongoDB integration tests when
+have stricter module-specific gates in `backend/jest.config.js`. Check the test
+output and generated coverage reports for actual results. Backend unit runs
+intentionally skip MongoDB integration tests when
 `MONGO_TEST_URI` is absent; run those tests separately and do not count the skips
 as successful integration coverage.
 
@@ -304,10 +281,3 @@ These fixed credentials belong only to disposable fixtures in
 page reloads during the running demonstration retain database changes. Stop
 both terminals with Ctrl+C when finished. Do not run browser tests concurrently
 with this manual environment because the automated runner owns the same ports.
-
-The local evaluation selects hospital support enquiries (`ContactMessage`) to
-avoid deleting clinical or financial history. Follow the implementation and
-actual pass/fail evidence in the [CRUD verification guide](docs/evaluation/crud-verification.md),
-then use the [demonstration script](docs/evaluation/demo-script.md) to rehearse a
-maximum-five-minute recording with the student's camera enabled. Capture only
-synthetic data and keep credentials, tokens and environment files off screen.

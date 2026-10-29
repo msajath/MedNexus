@@ -11,7 +11,9 @@ playwright-report/
 playwright-report-ui/
 test-results/
 test-results-ui/
+blob-report/
 .vite/
+.nyc_output/
 backups/
 *.archive.gz
 *.zip
@@ -52,3 +54,9 @@ skills-lock.json
 # Local audit reports
 *_AUDIT*.md
 *_REPORT.md
+audit-all.json
+audit-production.json
+integration-results.json
+
+# Local evaluation documents and captured evidence
+/docs/evaluation/
