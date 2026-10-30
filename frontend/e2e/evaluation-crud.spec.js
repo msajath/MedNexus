@@ -39,6 +39,11 @@ test('support enquiry full CRUD uses the UI and persists each operation in the a
   const persisted = await snapshot(page, record._id)
   evidence.create = { httpStatus: 201, beforeCount: before.count, afterCount: persisted.count, document: persisted.document, duplicateSubmissions: 'one persisted document' }
   await page.goto('/admin/messages')
+  if (testInfo.project.name === 'mobile') {
+    const heading = await page.getByRole('heading', { name: 'Messages', exact: true }).boundingBox()
+    const menu = await page.getByRole('button', { name: 'Open navigation menu' }).boundingBox()
+    expect(heading.y).toBeGreaterThan(menu.y + menu.height)
+  }
   const articles = page.locator('article[data-contact-id]')
   const article = page.locator(`[data-contact-id="${record._id}"]`)
   await expect(article).toContainText(subject)

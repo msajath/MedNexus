@@ -1,0 +1,4 @@
+# Reviewed false positive: a synthetic password used only by the loopback
+# Playwright password-reset test, not a production credential or API key.
+# Scope this exception to this exact historical finding; keep all rules active.
+dd4bffb01fdf8c504d5e9d1f10a6aa98a8ab7e5a:frontend/e2e/auth-workflows.spec.js:generic-api-key:142

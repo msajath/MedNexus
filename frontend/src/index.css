@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Reserve space for the fixed mobile dashboard menu, including tablet widths. */
+@media (width < 64rem) {
+  #dashboard-sidebar ~ main {
+    padding-top: 5rem;
+  }
+}
+
 @theme {
   --color-primary: #0891b2;
   --color-primary-dark: #00647c;
