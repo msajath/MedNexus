@@ -6,6 +6,7 @@ import Footer from '../components/Footer'
 import { specialties } from '../data/mockData'
 import { API_BASE, apiFetch } from '../config'
 import { appointmentStatuses, formatBalances } from '../utils/admin'
+import PasswordInput from '../components/PasswordInput'
 import useDashboardRefresh from '../hooks/useDashboardRefresh'
 
 export default function AdminDashboard() {
@@ -24,7 +25,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true)
 
   const [showAddDoctor, setShowAddDoctor] = useState(false)
-  const [newDoctor, setNewDoctor] = useState({ name: '', email: '', specialty: 'General Practice', fee: 100 })
+  const [newDoctor, setNewDoctor] = useState({ name: '', email: '', password: '', specialty: 'General Practice', fee: 100 })
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [message, setMessage] = useState({ type: '', text: '' })
   const [createdCredentials, setCreatedCredentials] = useState(null) // Store new doctor credentials
@@ -79,11 +80,11 @@ export default function AdminDashboard() {
         // Save credentials to show to admin
         setCreatedCredentials({ name: newDoctor.name, email: newDoctor.email })
         setShowAddDoctor(false)
-        setNewDoctor({ name: '', email: '', specialty: 'General Practice', fee: 100 })
+        setNewDoctor({ name: '', email: '', password: '', specialty: 'General Practice', fee: 100 })
         setMessage({ type: '', text: '' })
         refreshDashboard()
       } else {
-        setMessage({ type: 'error', text: data.message || 'Error adding doctor' })
+        setMessage({ type: 'error', text: data.message || data.errors?.[0]?.msg || 'Error adding doctor' })
       }
     } catch {
       setMessage({ type: 'error', text: 'An error occurred' })
@@ -131,9 +132,10 @@ export default function AdminDashboard() {
                   <input type="text" required className="w-full p-2.5 border-[1.5px] border-slate-300 rounded-lg text-sm" value={newDoctor.name} onChange={(e) => setNewDoctor({...newDoctor, name: e.target.value})} placeholder="Dr. John Doe" />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-sm font-medium text-navy">Email</label>
-                  <input type="email" required className="w-full p-2.5 border-[1.5px] border-slate-300 rounded-lg text-sm" value={newDoctor.email} onChange={(e) => setNewDoctor({...newDoctor, email: e.target.value})} placeholder="doctor@example.com" />
+                  <label className="text-sm font-medium text-navy" htmlFor="new-doctor-email">Login Email</label>
+                  <input id="new-doctor-email" type="email" autoComplete="off" required className="w-full p-2.5 border-[1.5px] border-slate-300 rounded-lg text-sm" value={newDoctor.email} onChange={(e) => setNewDoctor({...newDoctor, email: e.target.value})} placeholder="doctor@example.com" />
                 </div>
+                <PasswordInput id="new-doctor-password" label="Login Password" value={newDoctor.password} onChange={password => setNewDoctor({ ...newDoctor, password })} disabled={isSubmitting} />
                 <div className="flex flex-col gap-1">
                   <label className="text-sm font-medium text-navy">Specialty</label>
                   <select className="w-full p-2.5 border-[1.5px] border-slate-300 rounded-lg text-sm" value={newDoctor.specialty} onChange={(e) => setNewDoctor({...newDoctor, specialty: e.target.value})}>
@@ -169,13 +171,13 @@ export default function AdminDashboard() {
                 </div>
                 <div>
                   <h2 className="text-xl font-semibold text-navy">Doctor Created!</h2>
-                  <p className="text-sm text-navy-muted">Ask the doctor to set their password</p>
+                  <p className="text-sm text-navy-muted">The doctor can sign in now</p>
                 </div>
               </div>
 
               <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl mb-4 flex items-start gap-2">
                 <span className="material-icons-outlined text-amber-600 text-[18px] mt-0.5 shrink-0">warning</span>
-                <p className="text-xs text-amber-700">The doctor should open Forgot Password and set a private password using their email address.</p>
+                <p className="text-xs text-amber-700">Give the doctor this email and the password you just set. They sign in on the normal Login page and can change the password from their profile.</p>
               </div>
 
               <div className="flex flex-col gap-3">

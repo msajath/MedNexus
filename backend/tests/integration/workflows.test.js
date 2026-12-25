@@ -190,7 +190,7 @@ withMongo('Real database API workflows', () => {
     expect((await request(app).put(`/api/admin/contact-messages/${messages.body.messages[0]._id}/status`).set(auth(admin)).send({ status: 'resolved' })).body.message.status).toBe('resolved');
   });
   test('admin endpoints, doctor creation and verification preserve private credentials', async () => {
-    const created = await request(app).post('/api/admin/doctors').set(auth(admin)).send({ name: 'New doctor', email: 'added@example.test', specialty: 'Dermatology', fee: 0 });
+    const created = await request(app).post('/api/admin/doctors').set(auth(admin)).send({ name: 'New doctor', email: 'added@example.test', password: 'QA-password-123456', specialty: 'Dermatology', fee: 0 });
     expect(created.status).toBe(201);
     const userId = created.body.user.id;
     const profile = await request(app).get(`/api/admin/doctors/${userId}`).set(auth(admin));

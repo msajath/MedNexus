@@ -3,6 +3,7 @@ import Sidebar from '../components/Sidebar'
 import Footer from '../components/Footer'
 import { API_BASE, apiFetch } from '../config'
 import { currencyBalances, formatMoney, formatBalances } from '../utils/admin'
+import DoctorLoginForm from '../components/DoctorLoginForm'
 import useDashboardRefresh from '../hooks/useDashboardRefresh'
 
 export default function AdminDoctors() {
@@ -540,6 +541,15 @@ export default function AdminDoctors() {
                       )}
                       {feeNotice && <p className="text-xs font-semibold text-primary mt-2">{feeNotice}</p>}
                     </div>
+
+                    <DoctorLoginForm
+                      key={selected.userId}
+                      doctor={selected}
+                      onSaved={email => {
+                        setDoctors(prev => prev.map(d => d.userId === selected.userId ? { ...d, email } : d))
+                        setSelected(prev => prev?.userId === selected.userId ? { ...prev, email } : prev)
+                      }}
+                    />
 
                     {/* Bank Payout / Salary Button */}
                     <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-xl">

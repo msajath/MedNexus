@@ -110,3 +110,28 @@ test('reports failed stats without presenting zero estimates as real data and pe
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Dashboard unavailable'))
   expect(apiFetch.mock.calls.length).toBe(8)
 })
+
+test('adding a doctor sends the chosen login and explains a rejected password', async () => {
+  let attempts = 0
+  apiFetch.mockImplementation(async (url, options) => {
+    if (options?.method === 'POST') return ++attempts === 1
+      ? response({ errors: [{ msg: 'Choose a less common password', path: 'password' }] }, false)
+      : response({ success: true, user: { id: 'u9' } })
+    return response({ stats: {}, earnings: {}, doctors: [], activity: [] })
+  })
+  render(<MemoryRouter><AdminDashboard /></MemoryRouter>)
+  fireEvent.click(await screen.findByRole('button', { name: /Add Doctor/ }))
+  fireEvent.change(screen.getByPlaceholderText('Dr. John Doe'), { target: { value: 'Dr. New' } })
+  fireEvent.change(screen.getByLabelText('Login Email'), { target: { value: 'new@example.test' } })
+  const password = screen.getByLabelText('Login Password')
+  expect(password).toHaveAttribute('type', 'password')
+  expect(password).toBeRequired()
+  fireEvent.change(password, { target: { value: 'QA-password-123456' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Create Doctor Profile' }))
+  expect(await screen.findByText('Choose a less common password')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Create Doctor Profile' }))
+  expect(await screen.findByText('Doctor Created!')).toBeInTheDocument()
+  const [, options] = apiFetch.mock.calls.findLast(([, options]) => options?.method === 'POST')
+  expect(JSON.parse(options.body)).toMatchObject({ name: 'Dr. New', email: 'new@example.test', password: 'QA-password-123456' })
+  expect(screen.queryByText('QA-password-123456')).not.toBeInTheDocument()
+})

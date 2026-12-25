@@ -74,7 +74,7 @@ describe('Admin Routes', () => {
   });
 
   it.each(['!@'.repeat(10000), '!@!.' + '!.'.repeat(10000)])('rejects oversized email input before the fallback regex or database lookup (%#)', async email => {
-    const response = await request(app).post('/api/admin/doctors').send({ name: 'Synthetic doctor', email });
+    const response = await request(app).post('/api/admin/doctors').send({ name: 'Synthetic doctor', email, password: 'QA-password-123456' });
     expect(response.status).toBe(400);
     expect(User.findOne).not.toHaveBeenCalled();
     expect(User.create).not.toHaveBeenCalled();
@@ -115,7 +115,7 @@ describe('Admin Routes', () => {
     expect(User.findByIdAndDelete).not.toHaveBeenCalled();
   });
 
-  it('creates a doctor without returning or storing a plaintext password', async () => {
+  it('creates a doctor with the chosen password without returning it', async () => {
     User.findOne.mockResolvedValue(null);
     User.create.mockResolvedValue({ _id: '507f1f77bcf86cd799439022', name: 'Dr QA', email: 'qa@example.com', role: 'doctor' });
     Doctor.create.mockResolvedValue({ _id: '507f1f77bcf86cd799439023', specialty: 'General', fee: 100 });
@@ -126,10 +126,18 @@ describe('Admin Routes', () => {
     });
 
     expect(res.status).toBe(201);
-    expect(User.create.mock.calls[0][0].password).not.toBe('plaintext-from-client');
+    // The User pre-save hook hashes it; the integration suite checks the stored hash.
+    expect(User.create.mock.calls[0][0]).toMatchObject({ email: 'qa@example.com', password: 'plaintext-from-client', role: 'doctor' });
     expect(Doctor.create.mock.calls[0][0]).not.toHaveProperty('tempPassword');
     expect(JSON.stringify(res.body)).not.toContain('plaintext-from-client');
     expect(res.body.user).not.toHaveProperty('password');
+  });
+
+  it.each([undefined, '', 'short', 'password123', 'qa@example.com'])('rejects a missing or weak doctor password before saving: %p', async password => {
+    const res = await request(app).post('/api/admin/doctors').send({ name: 'Dr QA', email: 'qa@example.com', password });
+    expect(res.status).toBe(400);
+    expect(res.body.errors[0].path).toBe('password');
+    expect(User.create).not.toHaveBeenCalled();
   });
 
   it('doctor verification returns only account identity and verification fields', async () => {
