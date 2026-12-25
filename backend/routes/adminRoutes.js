@@ -1,8 +1,7 @@
-const { query, text, body, doctorRules, check } = require('../middleware/validateInput');
+const { query, text, body, password: passwordRule, doctorRules, check } = require('../middleware/validateInput');
 const { allowedTransitions } = require('../utils/slots');
 const errorHandler = require('../middleware/errorHandler');
 const express = require('express');
-const crypto = require('crypto');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
 const Appointment = require('../models/Appointment');
@@ -189,9 +188,9 @@ router.put('/verify-doctor/:userId', validateObjectId('userId'), async (req, res
 // @desc    Add a new doctor to the system
 // @access  Private (admin only)
 // ──────────────────────────────────────────────
-router.post('/doctors', [text('name', 120, false), body('email').isString().bail().trim().isEmail(), ...doctorRules], check, async (req, res) => {
+router.post('/doctors', [text('name', 120, false), body('email').isString().bail().trim().isEmail(), passwordRule('password'), ...doctorRules], check, async (req, res) => {
   try {
-    const { name, specialty, fee } = req.body;
+    const { name, specialty, fee, password } = req.body;
     const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     if (!name || !/^\S+@\S+\.\S+$/.test(email)) {
       return res.status(400).json({ success: false, message: 'Name and valid email are required' });
@@ -207,8 +206,8 @@ router.post('/doctors', [text('name', 120, false), body('email').isString().bail
     const user = await User.create({
       name,
       email,
-      // The doctor sets their own password through the reset flow.
-      password: crypto.randomBytes(32).toString('hex'),
+      // Hashed by the User pre-save hook; never returned or logged.
+      password,
       role: 'doctor',
       isVerified: true // Pre-verified since admin is adding them
     });
@@ -238,11 +237,58 @@ router.post('/doctors', [text('name', 120, false), body('email').isString().bail
 
     res.status(201).json({
       success: true,
-      message: 'Doctor added. Ask them to set a password using Forgot Password.',
+      message: 'Doctor added. They can sign in with this email and password.',
       user: { id: user._id, name: user.name, email: user.email, role: user.role },
       doctor: { id: doctor._id, specialty: doctor.specialty },
     });
   } catch (error) {
+    return errorHandler(error, req, res, () => {});
+  }
+});
+
+// ──────────────────────────────────────────────
+// @route   PUT /api/admin/doctors/:userId/credentials
+// @desc    Set the login email and password of an existing doctor
+// @access  Private (admin only)
+// ──────────────────────────────────────────────
+router.put('/doctors/:userId/credentials', validateObjectId('userId'), [
+  body('email').isString().bail().trim().isLength({ max: 254 }).isEmail().withMessage('Please provide a valid email'),
+  passwordRule('password'),
+], check, async (req, res) => {
+  try {
+    const user = await User.findById(req.params.userId);
+    // Only doctor logins can be set here, never patient or administrator ones.
+    if (!user || user.role !== 'doctor' || user.isActive === false) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+
+    const email = req.body.email.toLowerCase();
+    if (email !== user.email && await User.findOne({ email })) {
+      return res.status(400).json({ success: false, message: 'Email is already in use by another account' });
+    }
+
+    user.email = email;
+    user.password = req.body.password;
+    // Sign out existing sessions and cancel any outstanding reset code.
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    user.resetPasswordToken = null;
+    user.resetPasswordExpire = null;
+    await user.save();
+    await Doctor.updateOne({ user: user._id }, { credentialsChanged: false });
+
+    res.json({
+      success: true,
+      message: 'Login updated. The doctor can sign in with this email and password.',
+      user: { id: user._id, name: user.name, email: user.email, role: user.role },
+    });
+  } catch (error) {
+    if (error.code === 11000 && error.keyPattern?.email) {
+      return res.status(400).json({ success: false, message: 'Email is already in use by another account' });
+    }
+    // The password is checked against the stored name only when it is saved.
+    if (error.name === 'ValidationError' && error.errors?.password) {
+      return res.status(400).json({ success: false, message: error.errors.password.message });
+    }
     return errorHandler(error, req, res, () => {});
   }
 });

@@ -243,6 +243,9 @@ Common passwords and passwords matching the account name or email are rejected.
 Password reset codes expire after five minutes.
 Production sessions use Secure, HttpOnly cookies; serve the site and API through
 the same HTTPS origin. Configure SMTP for production password recovery.
+Render's free web services block outbound ports 25, 465 and 587, so use an email
+provider that also accepts port 2525 with STARTTLS (`SMTP_PORT=2525`,
+`SMTP_SECURE=false`), or a paid Render instance.
 
 ## Manual demonstration with disposable data
 

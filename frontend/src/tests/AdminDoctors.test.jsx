@@ -186,3 +186,22 @@ test('failed payout history cannot be displayed as a successful empty list', asy
   render(<AdminDoctors />)
   await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
 })
+test('admin sets a new login for a listed doctor and sees a rejected save', async () => {
+  let attempts = 0
+  setupPortal(async () => ++attempts === 1
+    ? response({ message: 'Email is already in use by another account' }, false)
+    : response({ success: true, message: 'Login updated.', user: { email: 'renamed@example.test' } }))
+  render(<AdminDoctors />)
+  fireEvent.click((await screen.findAllByText('active@example.test'))[0])
+  fireEvent.click(screen.getByRole('button', { name: /Set login email/ }))
+  fireEvent.change(screen.getByLabelText('Login Email'), { target: { value: 'renamed@example.test' } })
+  fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'QA-password-654321' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save Login' }))
+  expect(await screen.findByText('Email is already in use by another account')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Save Login' }))
+  expect(await screen.findByText('Login updated.')).toBeInTheDocument()
+  expect(screen.getAllByText('renamed@example.test').length).toBeGreaterThan(1)
+  expect(apiFetch).toHaveBeenCalledWith('/api/admin/doctors/u1/credentials', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ email: 'renamed@example.test', password: 'QA-password-654321' }),
+  }))
+})

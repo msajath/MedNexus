@@ -164,3 +164,63 @@ test('password reset delivers a real test email, changes the password once, and 
   await page.reload()
   expect((await (await page.request.get('/api/auth/me')).json()).user.email).toBe(email)
 })
+
+test('a doctor added by an administrator signs in, recovers a forgotten password, and accepts a login replaced by the administrator', async ({ page, newContext }, testInfo) => {
+  const email = uniqueEmail(testInfo, 'added-doctor')
+  const firstPassword = `Clinic-${randomUUID()}`
+  await page.goto('/admin/login')
+  await page.getByPlaceholder('admin@mednexus.com').fill('admin@qa.example')
+  await page.getByPlaceholder('Enter your password').fill(password)
+  await page.getByRole('button', { name: 'Sign in to Admin Panel', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/dashboard$/)
+  await page.getByRole('button', { name: /Add Doctor$/ }).click()
+  await page.getByPlaceholder('Dr. John Doe').fill('Dr. Added Workflow')
+  await page.getByLabel('Login Email').fill(email)
+  await page.getByLabel('Login Password').fill(firstPassword)
+  await page.screenshot({ path: testInfo.outputPath('add-doctor.png') })
+  await page.getByRole('button', { name: 'Create Doctor Profile' }).click()
+  await expect(page.getByText('Doctor Created!')).toBeVisible()
+
+  const doctorPage = await (await newContext()).newPage()
+  const signIn = async secret => {
+    await doctorPage.context().clearCookies()
+    await doctorPage.goto('/login')
+    await doctorPage.getByLabel('Email Address').fill(email)
+    await doctorPage.getByLabel('Password', { exact: true }).fill(secret)
+    await doctorPage.getByRole('button', { name: 'Sign In', exact: true }).click()
+  }
+  await signIn(firstPassword)
+  await expect(doctorPage).toHaveURL(/\/doctor\/dashboard$/)
+  await expect(doctorPage.locator('#doctor-dashboard')).toContainText('Added Workflow')
+  await doctorPage.screenshot({ path: testInfo.outputPath('doctor-dashboard.png') })
+
+  await doctorPage.context().clearCookies()
+  await doctorPage.goto('/forgot-password')
+  await doctorPage.getByLabel('Email Address').fill(email)
+  await doctorPage.getByRole('button', { name: 'Send Reset Code', exact: true }).click()
+  await expect(doctorPage.getByLabel('Reset Code', { exact: true })).toBeVisible()
+  const mailbox = await doctorPage.request.get(`http://127.0.0.1:5001/__qa/mail?email=${encodeURIComponent(email)}`)
+  const code = (await mailbox.json()).messages[0].text.match(/reset code is: (\d{6})/)[1]
+  const recoveredPassword = `Clinic-${randomUUID()}`
+  await doctorPage.getByLabel('Reset Code', { exact: true }).fill(code)
+  await doctorPage.getByLabel('New Password', { exact: true }).fill(recoveredPassword)
+  await doctorPage.getByLabel('Confirm Password', { exact: true }).fill(recoveredPassword)
+  await doctorPage.getByRole('button', { name: 'Reset Password', exact: true }).click()
+  await expect(doctorPage.getByText('Your password has been reset. You can now sign in.')).toBeVisible()
+  await signIn(recoveredPassword)
+  await expect(doctorPage).toHaveURL(/\/doctor\/dashboard$/)
+
+  const replacedPassword = `Clinic-${randomUUID()}`
+  await page.goto('/admin/doctors')
+  await page.getByLabel('Search doctor accounts').fill(email)
+  await page.getByText(email).first().click()
+  await page.getByRole('button', { name: /Set login email/ }).click()
+  await page.getByLabel('New Password').fill(replacedPassword)
+  await page.screenshot({ path: testInfo.outputPath('set-login.png') })
+  await page.getByRole('button', { name: 'Save Login' }).click()
+  await expect(page.getByText(/Login updated/)).toBeVisible()
+  await signIn(recoveredPassword)
+  await expect(doctorPage.getByText('Invalid email or password', { exact: true })).toBeVisible()
+  await signIn(replacedPassword)
+  await expect(doctorPage).toHaveURL(/\/doctor\/dashboard$/)
+})
